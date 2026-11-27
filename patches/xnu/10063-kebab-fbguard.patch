@@ -1,0 +1,40 @@
+--- a/osfmk/arm64/kebab_early.c
++++ b/osfmk/arm64/kebab_early.c
+@@ -47,11 +47,27 @@
+ 	__asm__ volatile("dsb sy" ::: "memory");
+ }
+ 
++/* Never write outside the 24 MiB frame buffer alias: a wild row once faulted
++ * at alias + 24 MiB. */
++#define EARLY_FB_BYTES (24u * 1024u * 1024u)
++
++static bool
++kebab_early_in_bounds(const volatile void *address)
++{
++	uintptr_t base = (uintptr_t)early_fb;
++	uintptr_t at = (uintptr_t)address;
++
++	return at >= base && at + 4 <= base + EARLY_FB_BYTES;
++}
++
+ static void
+ kebab_early_clear_row(void)
+ {
+ 	for (unsigned int y = 0; y < EARLY_CELL_H; y++) {
+ 		volatile uint32_t *line = early_fb + (early_row * EARLY_CELL_H + y) * EARLY_STRIDE;
++		if (!kebab_early_in_bounds(line)) {
++			continue;
++		}
+ 		for (unsigned int x = 0; x < EARLY_WIDTH; x++) {
+ 			line[x] = 0xff000000u;
+ 		}
+@@ -115,6 +131,9 @@
+ 			volatile uint32_t *line = early_fb +
+ 			    (early_row * EARLY_CELL_H + gy * EARLY_SCALE + sy) * EARLY_STRIDE +
+ 			    early_col * EARLY_CELL_W;
++			if (!kebab_early_in_bounds(line)) {
++				continue;
++			}
+ 			for (unsigned int gx = 0; gx < 8; gx++) {
+ 				uint32_t pixel = (glyph[gy] & (1u << gx)) ? 0xffffffffu : 0xff000000u;
+ 				for (unsigned int sx = 0; sx < EARLY_SCALE; sx++) {
