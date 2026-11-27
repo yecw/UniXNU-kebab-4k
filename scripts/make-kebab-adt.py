@@ -248,7 +248,14 @@ def main():
               # UFS (0x01D84000) lies far below the arm-io window, so a child reg
               # offset would be negative.  Keep this class-matching node and put
               # the absolute register window on the root /kebab-ufs node below.
-              node('ufshc', [('compatible', b'qcom,sm8250-ufshc\0qcom,kona-ufshc\0')])]),
+              node('ufshc', [('compatible', b'qcom,sm8250-ufshc\0qcom,kona-ufshc\0')]),
+              # IOMobileFramebuffer.framework enumerates the /arm-io children whose
+              # device_type is display-subsystem before it will talk to any
+              # framebuffer, so the firmware GOP screen is declared here. It is an
+              # IODeviceTree declaration only: no MMIO, IRQ or SMMU resources.
+              # Same node the kebab reference port adds (adt-gop-display.py).
+              node('kebab-display', [('device_type', b'display-subsystem\0'),
+                                     ('compatible', b'unixnu,kebab-gop-display\0')])]),
         # The BSD UFS driver reads an absolute 16-byte reg property here.  The
         # controller sits below arm-io, so this node is deliberately a root
         # child rather than an offset under the arm-io ranges window.
