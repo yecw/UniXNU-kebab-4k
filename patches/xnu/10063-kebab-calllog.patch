@@ -1,0 +1,25 @@
+--- a/iokit/Kernel/arm/KebabFramebuffer.cpp
++++ b/iokit/Kernel/arm/KebabFramebuffer.cpp
+@@ -813,6 +813,12 @@
+ 		IOLog("KEBAB FB: %s sel %u in %u/%u out %u/%u -> 0x%x\n", name, selector,
+ 		    args ? args->scalarInputCount : 0, args ? args->structureInputSize : 0,
+ 		    args ? args->scalarOutputCount : 0, args ? args->structureOutputSize : 0, result);
++		/* IOLog lands in the console ring, which this port never drains; push the
++		 * same fact through the early console so it reaches the USB log. The
++		 * declarations are the file-scope ones above (no in-function extern "C"). */
++		kebab_early_mark(356, "fb: call");
++		kebab_early_hex((unsigned long long)selector);
++		kebab_early_hex((unsigned long long)(unsigned)result);
+ 	}
+ }
+ 
+--- a/osfmk/arm64/kebab_early.c
++++ b/osfmk/arm64/kebab_early.c
+@@ -215,6 +215,7 @@
+ 	case 350:   /* fb: started */
+ 	case 351:   /* pe: toplevel */
+ 	case 355:   /* fb: selector */
++	case 356:   /* fb: call */
+ 	case 352:   /* fb: newUserClient */
+ 	case 353:   /* fb: AppleCLCD start */
+ 	case 354:   /* fb: AppleCLCD started */

@@ -165,9 +165,9 @@
 -		break;
 -	}
 +	case kKebabFBSupportedFrameInfo:
-+		/* Exact 20H392 _kern_SupportedFrameInfo uses scalar index/count
-+		 * and a 64-byte trace-key string. No trace-key subscription backend
-+		 * exists here. Never return an invented display-mode structure. */
++		/* Donor (iOS16/20H392) _kern_SupportedFrameInfo uses scalar
++		 * index/count and a 64-byte trace-key string; the 21H461 shape is
++		 * not re-audited. No trace-key backend here; never invent a mode. */
 +		ret = kIOReturnUnsupported;
 +		break;
  	case kKebabFBCopyDisplayedSurface: {

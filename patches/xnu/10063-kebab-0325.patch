@@ -22,10 +22,10 @@
  		break;
  	case kKebabFBGetDisplayArea: {
 -		int32_t area[4] = { 0, 0, (int32_t)fFB->fLogicalW, (int32_t)fFB->fLogicalH };
-+		/* Exact donor selector29/virtual+0x5e8 returns two Float32 values,
-+		 * height then width, divided by the reported dot-pitch. These use
-+		 * this port's existing logical display profile, not a newly measured
-+		 * panel size. Encode with integer arithmetic; no kernel FP state. */
++		/* Selector 29 returns two Float32 dimensions, height then width,
++		 * each divided by the reported dot-pitch (iOS16 donor observation;
++		 * the 21H461 wrapper is not re-audited here). These use this port's
++		 * existing logical profile; integer encoding, no kernel FP state. */
 +		uint32_t area[2];
 +		if (!kebab_fb_display_area(fFB->fLogicalW, fFB->fLogicalH,
 +		    KEBAB_FB_DOT_PITCH, area)) {
