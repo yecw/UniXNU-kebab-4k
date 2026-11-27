@@ -15,7 +15,7 @@ kit = "kebab"        # device package/ appears as kits/kebab
 [components]
 # VerifiedRoot supplies kits/VerifiedRoot (the owner-verified-root C provider and the
 # manifest/key tooling) for the storage driver's window authentication.
-include = ["ArmDTPlatform", "ArmCpu", "XnuPrelink", "DarwinBoot", "VerifiedRoot", "SoftwareAES", "RamBlock"]
+include = ["ArmDTPlatform", "ArmCpu", "XnuPrelink", "DarwinBoot", "VerifiedRoot", "SoftwareAES", "RamBlock", "GopFramebuffer"]
 
 # Donor IPSW: the kernel is built from Apple's XNU source and prelinked against
 # this kernelcache, so the donor only has to match the XNU version and prelink
@@ -96,6 +96,7 @@ roots = [
   "com.apple.filesystems.apfs",
   "com.apple.iokit.IOCryptoAcceleratorFamily",
   "com.apple.iokit.IOStorageFamily",
+  "com.apple.iokit.IOMobileGraphicsFamily",
   "com.apple.kec.Libm",
   "com.apple.kec.corecrypto",
   "com.apple.security.AppleImage4",

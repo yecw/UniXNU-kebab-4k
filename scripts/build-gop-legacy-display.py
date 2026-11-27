@@ -11,7 +11,9 @@ if ARCH != 'arm64' or IOS_VERSION.split('.')[0] != '17':
     raise SystemExit('The legacy display ABI builder only supports arm64 iOS 17. '
                      'Its fixed original addresses and class layout are not qualified for iOS 26.')
 ROOT=Path(__file__).resolve().parents[1];OUT=ROOT/'build/native-legacy-display';OUT.mkdir(parents=True,exist_ok=True)
-sys.path.insert(0,str(ROOT/'kits/XnuPrelink'))
+_kits = next(p for p in (ROOT/'kits/XnuPrelink', ROOT.parent/'UniXNU/kits/XnuPrelink') if p.exists())
+sys.path.insert(0, str(_kits))
+sys.path.insert(0,str(ROOT/'scripts'))
 from native_prelink import macho,backed_offset,exports
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 def run(cmd,**kw):return subprocess.check_output([str(x) for x in cmd],timeout=90,**kw)

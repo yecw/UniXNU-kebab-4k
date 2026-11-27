@@ -43,3 +43,26 @@
 - 固定地址若来自别的 17.7.11 构建（非 21H461），前 3 步会失败，需要先重测；
 - 显示驱动会接管面板，早期控制台可能失效——需要保留 panic 屏幕的观察通道；
 - 这套改动会影响 `bsd_init` 之后的内存布局，需重新确认 physmap/别名不再越界。
+
+## 进展（2026-11-28 晚）
+
+| 步骤 | 状态 |
+| --- | --- |
+| plan 输出（`scripts/make-display-plan.py`） | ✅ 生成 candidate + plan，含 `extents`/`original_sha256`/`original_executable_sha256` |
+| 地址确认 | ✅ 我们算出的 `IOMobileGraphicsFamily __TEXT_EXEC` = `2e044ee6…`，与审计脚本常量一致 → 地址就是 21H461 的 |
+| 审计 | ✅ `PASS: original Legacy has 358 slots with nine abstract leaves` |
+| `IOMobileGraphicsFamily` 进 prelink roots | ✅ 内核 `eb3cfa8c` |
+| 构建器 | ⏳ 需在**构建树**内作为 archive 步骤运行（需要 `components.toml` + `kits/`） |
+
+**关键结论**：`build-arm-driver.py NativeLegacyDisplay` 只能在 tree 里跑（tree 有 `components.toml`、`kits/XnuPrelink`、
+`drivers/GopFramebuffer`）。因此下一步是往 `board.toml` 的 archives 里按顺序加：
+
+```toml
+"make-display-plan.py",          # 先产出 build/xnu-prelink/native-owner-mobile-graphics-candidate.*
+"build-gop-legacy-display.py",   # 再编译 NativeLegacyDisplay 归档
+```
+
+并给 device 的脚本补上 tree 内路径解析（`ROOT.parent/UniXNU/kits` 回退已加）。
+
+**注意**：candidate 需要**已链接的内核**（带 slide），而 archives 在内核链接之前运行；因此
+`make-display-plan.py` 要么读上一次构建的 `kernel/kernel.macho`，要么在 prelink 之后单独跑。
