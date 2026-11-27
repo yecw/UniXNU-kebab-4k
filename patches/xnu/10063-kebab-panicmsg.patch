@@ -1,0 +1,25 @@
+--- a/osfmk/kern/debug.c
++++ b/osfmk/kern/debug.c
+@@ -1133,10 +1133,20 @@
+     uint64_t panic_options_mask, void *panic_data_ptr, unsigned long panic_caller)
+ {
+ #if defined(KEBAB)
+-	/* KEBAB bring-up: panic() never printf()s; put the format string on the panel. */
++	/* KEBAB bring-up: panic() never printf()s; render the whole message on the
++	 * panel, so a formatted reason (duplicate class, bad resource, ...) shows its
++	 * arguments instead of just the format string. */
+ 	{
+ 		extern void kebab_early_mark(unsigned, const char *);
+-		kebab_early_mark(258, panic_format_str);
++		extern void kebab_early_name(const char *);
++		extern int vsnprintf(char *, size_t, const char *, va_list);
++		char kebab_panic_text[512];
++		va_list kebab_args;
++		va_copy(kebab_args, *panic_args);
++		vsnprintf(kebab_panic_text, sizeof(kebab_panic_text), panic_format_str, kebab_args);
++		va_end(kebab_args);
++		kebab_early_mark(258, "panic:");
++		kebab_early_name(kebab_panic_text);
+ 	}
+ #endif
+ #pragma clang diagnostic pop

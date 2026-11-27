@@ -1,0 +1,18 @@
+--- a/iokit/Kernel/IOPlatformExpert.cpp
++++ b/iokit/Kernel/IOPlatformExpert.cpp
+@@ -64,6 +64,7 @@
+ #if defined(KEBAB)
+ class IOService;
+ extern "C" void kebab_display_provider_set( IOService * provider);
++extern "C" void kebab_early_mark(unsigned int, const char *);
+ #endif
+ #include <uuid/uuid.h>
+ #include <sys/sysctl.h>
+@@ -1745,7 +1746,6 @@
+ 	 * kernel threads are up. Starting it here hung the boot before the USB
+ 	 * console could come up. */
+ 	{
+-		extern void kebab_early_mark(unsigned, const char *);
+ 		kebab_early_mark(351, "pe: toplevel");
+ 		kebab_display_provider_set( this);
+ 	}

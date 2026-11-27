@@ -1,0 +1,42 @@
+--- a/iokit/Kernel/arm/KebabFramebuffer.cpp
++++ b/iokit/Kernel/arm/KebabFramebuffer.cpp
+@@ -902,10 +902,17 @@
+ extern "C" int
+ kebab_display_start_saved(void)
+ {
++	extern void kebab_mark_kept_check(void);
+ 	if (kebab_display_provider == NULL) {
+ 		IOLog("KEBAB FB: no platform expert recorded\n");
+ 		return -1;
+ 	}
++	{
++		/* Panel markers, so the result is visible even when the USB port has not
++		 * finished re-enumerating. */
++		extern void kebab_early_mark(unsigned, const char *);
++		kebab_early_mark(349, "fb: start");
++	}
+ 	return kebab_display_start(kebab_display_provider);
+ }
+ 
+@@ -930,6 +937,10 @@
+ 		fb->release();
+ 		return -1;
+ 	}
++	{
++		extern void kebab_early_mark(unsigned, const char *);
++		kebab_early_mark(350, "fb: started");
++	}
+ 	/* canvas is the physical panel; GetDisplaySize is the logical display. */
+ 	kebab_publish_canvas(provider, (uint32_t)fb->fWidth, (uint32_t)fb->fHeight);
+ 	IOLog("KEBAB FB: started %ux%u, presenting %ux%u\n",
+--- a/osfmk/arm64/kebab_early.c
++++ b/osfmk/arm64/kebab_early.c
+@@ -199,6 +199,8 @@
+ 	case 344:   /* alloc_ptpage: avail below physBase */
+ 	case 347:   /* exec: name */
+ 	case 348:   /* exec count */
++	case 349:   /* fb: start */
++	case 350:   /* fb: started */
+ 		return true;
+ 	default:
+ 		return false;

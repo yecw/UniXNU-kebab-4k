@@ -61,7 +61,10 @@ archives = [
   "build-kebab-stubs.py",
   "build-kebab-storage.py",
   # Display: bind the original IOMobileFramebuffer Legacy lifecycle to the GOP backend.
-  "build-gop-minimal-display.py --archive-name libNativeLegacyDisplay.late.a",
+  # The legacy-display path (sheng) is superseded by the built-in KebabSurface +
+  # KebabFramebuffer stack: its probe loads com.apple.iokit.IOSurface, which
+  # collides with the built-in IOCoreSurfaceRoot class.
+  # "build-gop-minimal-display.py --archive-name libNativeLegacyDisplay.late.a",
   # Original-PMGR bridge: package/ShengPlatformPower.cpp and this builder are
   # taken from UniXNU-pipa (kits/pipa, scripts/), not rewritten here.
   "build-platform-power.py",
@@ -98,7 +101,8 @@ roots = [
   "com.apple.filesystems.apfs",
   "com.apple.iokit.IOCryptoAcceleratorFamily",
   "com.apple.iokit.IOStorageFamily",
-  "com.apple.iokit.IOMobileGraphicsFamily",
+  # IOMobileGraphicsFamily is not a root: it pulls in com.apple.iokit.IOSurface,
+  # whose IOSurfaceRootUserClient collides with the built-in KebabSurface class.
   "com.apple.kec.Libm",
   "com.apple.kec.corecrypto",
   "com.apple.security.AppleImage4",
@@ -211,14 +215,14 @@ kernel_args = [
   # the kernel writes launchd's disabled.plist for it and nothing else.
   "kebab-disable-watchdogd=1",
   # Display bring-up: register the legacy framebuffer and drive it from the GOP backend.
-  "offline-legacy-register=1",
-  "offline-legacy-gop=1",
-  "offline-legacy-pm=1",
-  "offline-legacy-validate=1",
-  "offline-legacy-transfer=1",
-  "offline-legacy-cpu-present=1",
-  "offline-legacy-phase=4",
-  "offline-legacy-unit-scale=2",
+  # "offline-legacy-register=1",
+  # "offline-legacy-gop=1",
+  # "offline-legacy-pm=1",
+  # "offline-legacy-validate=1",
+  # "offline-legacy-transfer=1",
+  # "offline-legacy-cpu-present=1",
+  # "offline-legacy-phase=4",
+  # "offline-legacy-unit-scale=2",
   # kebab code-signing policy: unsigned Mach-O ok, trust-cache classification,
   # entitlements answered, unsealed-root shared cache accepted (0x1|0x2|0x4|0x8).
   "kebab_cs=15",
@@ -226,6 +230,9 @@ kernel_args = [
   # serial port. The driver also asserts QSCRATCH VBUS, which this board does
   # not wire on its own.
   "kebabusb=1",
+  # Bring the CDC-ACM port up from kernel_bootstrap so the whole boot log is
+  # readable on the host, not just from bsd_init onward.
+  "kebabusb_early=1",
   # Bring-up instrument: panic before exec with the cache-path probe result, so
   # the numbers are visible on the panic screen (marks are painted over).
 ]

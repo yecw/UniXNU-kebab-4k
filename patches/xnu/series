@@ -195,3 +195,10 @@ pending/adapt-0367-after-0366.patch
 10063-kebab-usb-console.patch
 10063-kebab-usbmirror.patch
 10063-kebab-cnptee.patch
+10063-kebab-display-stack.patch
+10063-kebab-panicmsg.patch
+10063-kebab-namelim.patch
+10063-kebab-fbmarks.patch
+10063-kebab-usb-early.patch
+10063-kebab-pe351.patch
+10063-kebab-pe351b.patch

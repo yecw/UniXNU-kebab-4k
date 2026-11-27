@@ -1,0 +1,11 @@
+--- a/osfmk/arm64/kebab_early.c
++++ b/osfmk/arm64/kebab_early.c
+@@ -306,7 +306,7 @@
+ 	if (kebab_mark_suppressed || kebab_putc_budget == 0) {
+ 		return;
+ 	}
+-	for (int i = 0; i < 16 && name != NULL && name[i] != '\0'; i++) {
++	for (int i = 0; i < 200 && name != NULL && name[i] != '\0'; i++) {
+ 		kebab_early_rawputc(name[i]);
+ 	}
+ }

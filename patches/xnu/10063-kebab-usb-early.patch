@@ -1,0 +1,39 @@
+--- a/bsd/dev/kebab_usb.c
++++ b/bsd/dev/kebab_usb.c
+@@ -1578,11 +1578,17 @@
+ void
+ kebab_usb_kdp_start(void)
+ {
+-	if (!kebab_usb_kdp_enabled()) {
++	/* kebabusb_early=1 brings the port up from kernel_bootstrap so the whole boot
++	 * log is readable; kebabkdp=1 additionally takes console input. */
++	uint32_t early_console = 0;
++	bool kdp = kebab_usb_kdp_enabled();
++
++	if (!kdp && !(PE_parse_boot_argn("kebabusb_early", &early_console,
++	    sizeof(early_console)) && early_console != 0)) {
+ 		return;
+ 	}
+ 	kebab_usb_start();
+-	if (ud.running) {
++	if (ud.running && kdp) {
+ 		ud.console_input = true;
+ 	}
+ }
+--- a/osfmk/kern/startup.c
++++ b/osfmk/kern/startup.c
+@@ -664,6 +664,14 @@
+ 	phys_carveout_init();
+ 
+ #if MACH_KDP
++#if defined(KEBAB)
++	{
++		/* The USB console has to exist before the debugger can use it and long
++		 * before bsd_init: this is where the boot log becomes readable. */
++		extern void kebab_usb_kdp_start(void);
++		kebab_usb_kdp_start();
++	}
++#endif
+ 	kernel_bootstrap_log("kdp_init");
+ 	kdp_init();
+ #endif
