@@ -233,6 +233,9 @@ kernel_args = [
   # Bring the CDC-ACM port up from kernel_bootstrap so the whole boot log is
   # readable on the host, not just from bsd_init onward.
   "kebabusb_early=1",
+  # Hand the panel over to CoreAnimation on the first present: without it the
+  # early console keeps painting over the UI.
+  "kebabfb_noconsole=1",
   # Bring-up instrument: panic before exec with the cache-path probe result, so
   # the numbers are visible on the panic screen (marks are painted over).
 ]

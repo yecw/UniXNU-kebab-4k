@@ -1,0 +1,32 @@
+--- a/iokit/Kernel/arm/KebabFramebuffer.cpp
++++ b/iokit/Kernel/arm/KebabFramebuffer.cpp
+@@ -682,6 +682,19 @@
+ 	uint64_t out[2] = { 0, 0 };
+ 	uint32_t outCount = 0;
+ 
++	{
++		/* Which selectors does the original framework actually drive? Bounded so a
++		 * retry loop cannot flood the console. */
++		extern void kebab_early_mark(unsigned, const char *);
++		extern void kebab_early_hex(unsigned long long);
++		static unsigned logged;
++		if (logged < 40) {
++			logged++;
++			kebab_early_mark(355, "fb: selector");
++			kebab_early_hex((unsigned long long)selector);
++		}
++	}
++
+ 	switch (selector) {
+ 	case kKebabFBGetLayerDefaultSurface:
+ 		out[0] = kebab_surface_port_in_task(fFB->fSurface, fTask);
+--- a/osfmk/arm64/kebab_early.c
++++ b/osfmk/arm64/kebab_early.c
+@@ -214,6 +214,7 @@
+ 	case 349:   /* fb: start */
+ 	case 350:   /* fb: started */
+ 	case 351:   /* pe: toplevel */
++	case 355:   /* fb: selector */
+ 	case 352:   /* fb: newUserClient */
+ 	case 353:   /* fb: AppleCLCD start */
+ 	case 354:   /* fb: AppleCLCD started */

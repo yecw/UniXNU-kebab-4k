@@ -1,0 +1,34 @@
+--- a/iokit/Kernel/arm/KebabFramebuffer.cpp
++++ b/iokit/Kernel/arm/KebabFramebuffer.cpp
+@@ -73,7 +73,7 @@
+ extern "C" void kebab_early_hex(unsigned long long);
+ 
+ extern "C" int kebab_console_muted;
+-int kebab_console_muted;      /* read by the console path */
++int kebab_console_muted = 1;  /* read by the console path; 0382 default: USB only */
+ 
+ #if defined(KEBAB)
+ #include <IOKit/IOService.h>
+--- a/osfmk/arm64/kebab_early.c
++++ b/osfmk/arm64/kebab_early.c
+@@ -111,7 +111,8 @@
+ 		 * from then on the panel belongs to CoreAnimation and our characters must
+ 		 * not paint over it. The USB mirror below still runs. */
+ 		extern int kebab_console_muted;
+-		if (kebab_console_muted) {
++		extern boolean_t panic_active(void);
++		if (kebab_console_muted && !panic_active()) {
+ 			extern void kebab_usb_log(const char *buf, size_t len);
+ 			kebab_usb_log(&c, 1);
+ 			return;
+--- a/osfmk/arm64/kebab_early.c
++++ b/osfmk/arm64/kebab_early.c
+@@ -111,7 +111,7 @@
+ 		 * from then on the panel belongs to CoreAnimation and our characters must
+ 		 * not paint over it. The USB mirror below still runs. */
+ 		extern int kebab_console_muted;
+-		extern boolean_t panic_active(void);
++		extern unsigned panic_active(void);
+ 		if (kebab_console_muted && !panic_active()) {
+ 			extern void kebab_usb_log(const char *buf, size_t len);
+ 			kebab_usb_log(&c, 1);

@@ -24,9 +24,11 @@ OUT=${OUT:-$ROOT/build/kebab-test}
 
 FLASH=0
 CAPTURE=0
+PAYLOAD_ONLY=0
 while [ $# -gt 0 ]; do
 	case $1 in
 	--flash) FLASH=1 ;;
+	--payload-only) PAYLOAD_ONLY=1 ;;
 	--capture) CAPTURE=$2; shift ;;
 	*) echo "unknown argument: $1" >&2; exit 2 ;;
 	esac
@@ -48,8 +50,19 @@ echo "=== patch series ==="
 	tail -1 || python3 "$ROOT/scripts/check-patch-series.py" | tail -1
 
 echo "=== kernel ==="
-( cd "$UNIXNU" && ./unixnu kernel -D "$ROOT" --uefi "$UEFI" --edk2 "$EDK2" \
-	--os "$OS_NAME" --ipsw "$IPSW" --target DEBUG -j 10 ) | tail -2
+# Run in a file so a failed build stops the script: piping into tail would mask
+# the exit status and ship the previous kernel under a new name.
+if [ "$PAYLOAD_ONLY" -eq 1 ]; then
+	echo "skipped (--payload-only)"
+else
+	if ! ( cd "$UNIXNU" && ./unixnu kernel -D "$ROOT" --uefi "$UEFI" --edk2 "$EDK2" \
+		--os "$OS_NAME" --ipsw "$IPSW" --target DEBUG -j 10 > "$OUT/kernel.log" 2>&1 ); then
+		tail -5 "$OUT/kernel.log" >&2
+		echo "kernel build failed (see $OUT/kernel.log)" >&2
+		exit 1
+	fi
+	tail -2 "$OUT/kernel.log"
+fi
 KERNEL=$UNIXNU/out/kebab/$OS_NAME/kebab/kernel/kernel.macho
 SHA=$(shasum -a 256 "$KERNEL" | cut -c1-16)
 echo "kernel $SHA"

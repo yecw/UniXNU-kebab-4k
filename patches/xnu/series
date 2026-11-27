@@ -204,3 +204,6 @@ pending/adapt-0367-after-0366.patch
 10063-kebab-pe351b.patch
 # Temporary: who opens the kebab framebuffer (352) and how far AppleCLCD::start gets (353/354).
 10063-kebab-fbclient.patch
+10063-kebab-fbmute.patch
+10063-kebab-mute2.patch
+10063-kebab-selprobe.patch

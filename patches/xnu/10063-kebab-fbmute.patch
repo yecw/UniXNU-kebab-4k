@@ -1,0 +1,20 @@
+--- a/osfmk/arm64/kebab_early.c
++++ b/osfmk/arm64/kebab_early.c
+@@ -106,6 +106,17 @@
+ 	if (early_disabled || kebab_putc_budget == 0) {
+ 		return;
+ 	}
++	{
++		/* The display stack sets this on its first present (kebabfb_noconsole=1):
++		 * from then on the panel belongs to CoreAnimation and our characters must
++		 * not paint over it. The USB mirror below still runs. */
++		extern int kebab_console_muted;
++		if (kebab_console_muted) {
++			extern void kebab_usb_log(const char *buf, size_t len);
++			kebab_usb_log(&c, 1);
++			return;
++		}
++	}
+ 	kebab_putc_budget--;
+ 	{
+ 		/* Mirror every panel character to the USB CDC-ACM console so the same
