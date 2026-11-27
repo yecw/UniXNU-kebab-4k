@@ -60,6 +60,8 @@ archives = [
   "build-libpthread-kernel.py",
   "build-kebab-stubs.py",
   "build-kebab-storage.py",
+  # Display: bind the original IOMobileFramebuffer Legacy lifecycle to the GOP backend.
+  "build-gop-minimal-display.py --archive-name libNativeLegacyDisplay.late.a",
   # Original-PMGR bridge: package/ShengPlatformPower.cpp and this builder are
   # taken from UniXNU-pipa (kits/pipa, scripts/), not rewritten here.
   "build-platform-power.py",
@@ -208,6 +210,15 @@ kernel_args = [
   # The original watchdogd cannot check in without an Apple watchdog device;
   # the kernel writes launchd's disabled.plist for it and nothing else.
   "kebab-disable-watchdogd=1",
+  # Display bring-up: register the legacy framebuffer and drive it from the GOP backend.
+  "offline-legacy-register=1",
+  "offline-legacy-gop=1",
+  "offline-legacy-pm=1",
+  "offline-legacy-validate=1",
+  "offline-legacy-transfer=1",
+  "offline-legacy-cpu-present=1",
+  "offline-legacy-phase=4",
+  "offline-legacy-unit-scale=2",
   # kebab code-signing policy: unsigned Mach-O ok, trust-cache classification,
   # entitlements answered, unsealed-root shared cache accepted (0x1|0x2|0x4|0x8).
   "kebab_cs=15",

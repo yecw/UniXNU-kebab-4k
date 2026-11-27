@@ -28,7 +28,16 @@
    启动参数 `offline-legacy-register/gop/unit-scale/pm/validate/transfer/cpu-present/phase=4`。
 5. **board.toml**：`include += "GopFramebuffer"`；`archives += "build-gop-legacy-display.py"`。
 
-## 步骤
+## 状态：已接入（2026-11-28 晚）
+
+- `build-gop-minimal-display.py`（子代理产出）只编译显示链，产出
+  `build/native-legacy-display/libNativeLegacyDisplay.late.a`，已作为 archive 步骤接入；
+- `CONFIG_XNU_NATIVE_LEGACY_DISPLAY=y`，`offline-legacy-*` 启动参数已加；
+- 缺失的跨 kit 符号（HID/keystore/touch/cpufreq/gpu-power/Adreno/DPU）用 weak 桩补齐；
+- 内核 `b1c82963`，镜像 `9263c3a6`；
+- 补丁自检工具 `check-patch-series.py`：150/150 通过。
+
+## 原始步骤
 
 1. 给 `emit_prelink.py` 增加可选 `--plan-out`，输出审计需要的 plan schema（extents/module/segment/va/size、
    `original_executable_sha256`、`candidate_sha256`）；

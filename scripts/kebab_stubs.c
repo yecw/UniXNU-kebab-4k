@@ -45,3 +45,27 @@ KSTUB int  native_ufs_store_write(unsigned long long a, unsigned int b, const vo
 KSTUB int  native_ufs_store_write_cached(unsigned long long a, unsigned int b, const void *c)
 { (void)a; (void)b; (void)c; return -1; }
 KSTUB int  native_ufs_store_sync(void) { return -1; }
+
+/* LegacyDisplayProbe's late probe calls the HID/keystore/touch/cpufreq/GPU-power
+ * probes unconditionally; this board has none of those kits yet, so the display
+ * path links against weak no-ops that the real kits can override later. */
+__attribute__((weak)) void native_hid_input_probe(void) {}
+__attribute__((weak)) void native_keystore_probe(void) {}
+__attribute__((weak)) void native_touch_probe(void) {}
+__attribute__((weak)) void sheng_cpufreq_probe(void) {}
+__attribute__((weak)) void sheng_gpu_power_probe(void) {}
+
+/* GPU/DPU providers the display kit imports. This board has no Adreno or UFS
+ * DPU kit yet, so the display links against no-ops; the real kits override
+ * these weak definitions when they arrive. */
+__attribute__((weak)) int native_adreno_fences(unsigned int *a, unsigned int *b)
+{ (void)a; (void)b; return 0; }
+__attribute__((weak)) int native_adreno_fences_detail(unsigned int *a, unsigned int *b, unsigned int *c)
+{ (void)a; (void)b; (void)c; return 0; }
+__attribute__((weak)) unsigned int native_ufs_dpu_map(unsigned int slot, const unsigned long long *pages, unsigned int count)
+{ (void)slot; (void)pages; (void)count; return 0; }
+__attribute__((weak)) volatile unsigned int native_ufs_dpu_state;
+__attribute__((weak)) void native_legacy_vsync_observed(unsigned int event, unsigned int hz)
+{ (void)event; (void)hz; }
+__attribute__((weak)) int native_gpu_trace_enabled(void) { return 0; }
+__attribute__((weak)) void native_gpu_trace_record(void) {}
