@@ -69,3 +69,13 @@ __attribute__((weak)) void native_legacy_vsync_observed(unsigned int event, unsi
 { (void)event; (void)hz; }
 __attribute__((weak)) int native_gpu_trace_enabled(void) { return 0; }
 __attribute__((weak)) void native_gpu_trace_record(void) {}
+
+/* The legacy display probe drives the boot-progress scanout helpers. This board
+ * runs without the progress component, so they are weak no-ops. */
+__attribute__((weak)) void boot_progress_cancel_scanout(void) {}
+__attribute__((weak)) void boot_progress_prepare_scanout(void) {}
+__attribute__((weak)) void boot_progress_pulse_anchor(void) {}
+__attribute__((weak)) void boot_progress_stage(const char *stage) { (void)stage; }
+
+/* KDP-over-USB lives in a patch this board does not carry yet. */
+__attribute__((weak)) _Bool kdp_serial_panic_reenter(void) { return 0; }

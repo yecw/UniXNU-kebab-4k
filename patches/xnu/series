@@ -192,3 +192,6 @@ pending/adapt-0367-after-0366.patch
 10063-kebab-noputc.patch
 10063-kebab-execfilt.patch
 10063-kebab-keep348.patch
+10063-kebab-usb-console.patch
+10063-kebab-usbmirror.patch
+10063-kebab-cnptee.patch

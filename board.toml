@@ -61,8 +61,7 @@ archives = [
   "build-kebab-stubs.py",
   "build-kebab-storage.py",
   # Display: bind the original IOMobileFramebuffer Legacy lifecycle to the GOP backend.
-  # Display is wired but not booted yet; enabling it takes the panel over.
-  # "build-gop-minimal-display.py --archive-name libNativeLegacyDisplay.late.a",
+  "build-gop-minimal-display.py --archive-name libNativeLegacyDisplay.late.a",
   # Original-PMGR bridge: package/ShengPlatformPower.cpp and this builder are
   # taken from UniXNU-pipa (kits/pipa, scripts/), not rewritten here.
   "build-platform-power.py",
@@ -170,7 +169,7 @@ panic_screen = false   # the panic screen dumped stale ramoops over our marks
 # draws it on the panel (no console, no UART). Remove once the point is answered.
 # No entry probe: this is the baseline boot image.
 kernel_args = [
-  # "-v",   (console flood)
+  "-v",
   # IPI arguments of the working SM8250 ports: Qualcomm never raises the SGIs that
   # ICC_SGI1R_EL1 asks for, so IPIs have to be software-pended SPIs.
   # No debug=0x14e: its DB_KPRT bit routes every printf to the panel and turns the
@@ -190,7 +189,7 @@ kernel_args = [
   "cpus=1",
   # Ask kernel_bootstrap/kernel_bootstrap_thread to print every phase on the
   # console; the panel is the only log this board has.
-  # "startup_debug=1",   (console flood)
+  "startup_debug=1",
   "kt_fixed_zones=120",
   # dyld's libIgnition asks security.mac.img4.ignition_blob; the Image4 handler
   # never returns on this port, so 10063-kebab-image4-ignition.patch answers
@@ -212,17 +211,21 @@ kernel_args = [
   # the kernel writes launchd's disabled.plist for it and nothing else.
   "kebab-disable-watchdogd=1",
   # Display bring-up: register the legacy framebuffer and drive it from the GOP backend.
-  # "offline-legacy-register=1",
-  # "offline-legacy-gop=1",
-  # "offline-legacy-pm=1",
-  # "offline-legacy-validate=1",
-  # "offline-legacy-transfer=1",
-  # "offline-legacy-cpu-present=1",
-  # "offline-legacy-phase=4",
-  # "offline-legacy-unit-scale=2",
+  "offline-legacy-register=1",
+  "offline-legacy-gop=1",
+  "offline-legacy-pm=1",
+  "offline-legacy-validate=1",
+  "offline-legacy-transfer=1",
+  "offline-legacy-cpu-present=1",
+  "offline-legacy-phase=4",
+  "offline-legacy-unit-scale=2",
   # kebab code-signing policy: unsigned Mach-O ok, trust-cache classification,
   # entitlements answered, unsealed-root shared cache accepted (0x1|0x2|0x4|0x8).
   "kebab_cs=15",
+  # Kernel-side DWC3 CDC-ACM console: the log ring streams to the host as a
+  # serial port. The driver also asserts QSCRATCH VBUS, which this board does
+  # not wire on its own.
+  "kebabusb=1",
   # Bring-up instrument: panic before exec with the cache-path probe result, so
   # the numbers are visible on the panic screen (marks are painted over).
 ]

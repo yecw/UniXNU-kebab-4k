@@ -1,0 +1,15 @@
+--- a/osfmk/arm64/kebab_early.c
++++ b/osfmk/arm64/kebab_early.c
+@@ -107,6 +107,12 @@
+ 		return;
+ 	}
+ 	kebab_putc_budget--;
++	{
++		/* Mirror every panel character to the USB CDC-ACM console so the same
++		 * markers can be read on the host instead of photographed. */
++		extern void kebab_usb_log(const char *buf, size_t len);
++		kebab_usb_log(&c, 1);
++	}
+ 	/* Never let the row cursor leave the panel: out-of-range rows are what turned
+ 	 * the glyphs into repeating fragments once the boot got long. */
+ 	if (early_row >= EARLY_ROWS) {
