@@ -1,0 +1,17 @@
+--- a/iokit/Kernel/arm/KebabFramebuffer.cpp
++++ b/iokit/Kernel/arm/KebabFramebuffer.cpp
+@@ -821,6 +821,14 @@
+ 		kebab_early_name(name);
+ 		kebab_early_hex((unsigned long long)selector);
+ 		kebab_early_hex((unsigned long long)(unsigned)result);
++		/* Shapes decide what the caller expects back: a selector answered with the
++		 * wrong structure size is worse than one answered with an error. */
++		if (args != NULL) {
++			kebab_early_hex((unsigned long long)args->scalarInputCount);
++			kebab_early_hex((unsigned long long)args->structureInputSize);
++			kebab_early_hex((unsigned long long)args->scalarOutputCount);
++			kebab_early_hex((unsigned long long)args->structureOutputSize);
++		}
+ 	}
+ }
+ 

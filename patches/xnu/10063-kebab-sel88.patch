@@ -1,0 +1,23 @@
+--- a/iokit/Kernel/arm/KebabFramebuffer.cpp
++++ b/iokit/Kernel/arm/KebabFramebuffer.cpp
+@@ -1072,7 +1072,19 @@
+ 		break;
+ 	default:
+ 		/* Nothing is known about this selector. Success with zeroed outputs
+-		 * is worse than an error: userland would believe it got an answer. */
++		 * is worse than an error: userland would believe it got an answer.
++		 * kebabfb_sel88=1 is the one exception, while we find out whether the
++		 * original framework treats selector 88 as a hard requirement. */
++		{
++			uint32_t probe = 0;
++			if (selector == 88 &&
++			    PE_parse_boot_argn("kebabfb_sel88", &probe, sizeof(probe)) && probe != 0) {
++				out[0] = 0;
++				outCount = args->scalarOutputCount > 0 ? 1 : 0;
++				ret = kIOReturnSuccess;
++				break;
++			}
++		}
+ 		ret = kIOReturnUnsupported;
+ 		break;
+ 	}
