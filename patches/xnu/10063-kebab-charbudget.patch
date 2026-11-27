@@ -1,0 +1,35 @@
+--- a/osfmk/arm64/kebab_early.c
++++ b/osfmk/arm64/kebab_early.c
+@@ -33,6 +33,7 @@
+ 
+ static unsigned int early_row = EARLY_TOP_ROW, early_col;
+ static unsigned int early_started, early_disabled;
++static unsigned kebab_putc_budget;  /* characters allowed after each mark */
+ 
+ static void
+ kebab_early_clean(unsigned int row)
+@@ -102,9 +103,10 @@
+ void
+ kebab_early_rawputc(char c)
+ {
+-	if (early_disabled) {
++	if (early_disabled || kebab_putc_budget == 0) {
+ 		return;
+ 	}
++	kebab_putc_budget--;
+ 	if (!early_started) {
+ 		early_started = 1;
+ 		kebab_early_clear_row();
+@@ -200,10 +202,12 @@
+ 	if (!kebab_probe_verbose() && !kebab_mark_kept(stage)) {
+ 		kebab_mark_suppressed = true;
+ 		kebab_hex_budget = 0;
++		kebab_putc_budget = 0;
+ 		return;
+ 	}
+ 	kebab_mark_suppressed = false;
+ 	kebab_hex_budget = 4;   /* a kept mark may print a few values, not a flood */
++		kebab_putc_budget = 200; /* cap a runaway print loop */
+ 	char number[4];
+ 	unsigned int n = 0;
+ 

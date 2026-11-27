@@ -1,0 +1,23 @@
+--- a/bsd/kern/kern_exec.c
++++ b/bsd/kern/kern_exec.c
+@@ -937,6 +937,20 @@
+ 	bcopy((caddr_t)imgp->ip_ndp->ni_cnd.cn_nameptr, (caddr_t)p->p_name,
+ 	    (unsigned)imgp->ip_ndp->ni_cnd.cn_namelen);
+ 	p->p_name[imgp->ip_ndp->ni_cnd.cn_namelen] = '\0';
++#if defined(KEBAB)
++	/* KEBAB bring-up: which executable is launchd starting, and does its job
++	 * carry the panic-on-crash policy? The name is printed through the guarded
++	 * console entry, so it cannot flood. */
++	{
++		extern void kebab_early_mark(unsigned, const char *);
++		extern void kebab_early_putc(char);
++		kebab_early_mark(347, "exec:");
++		for (int kebab_i = 0; kebab_i < 16 && p->p_name[kebab_i] != '\0'; kebab_i++) {
++			kebab_early_putc(p->p_name[kebab_i]);
++		}
++		kebab_early_putc('\n');
++	}
++#endif
+ 
+ 	if (imgp->ip_ndp->ni_cnd.cn_namelen > MAXCOMLEN) {
+ 		imgp->ip_ndp->ni_cnd.cn_namelen = MAXCOMLEN;

@@ -1,0 +1,67 @@
+--- a/osfmk/arm64/kebab_early.c
++++ b/osfmk/arm64/kebab_early.c
+@@ -100,7 +100,7 @@
+ }
+ 
+ void
+-kebab_early_putc(char c)
++kebab_early_rawputc(char c)
+ {
+ 	if (early_disabled) {
+ 		return;
+@@ -212,22 +212,22 @@
+ 		stage /= 10;
+ 	} while (stage != 0 && n < sizeof number);
+ 	while (n != 0) {
+-		kebab_early_putc(number[--n]);
++		kebab_early_rawputc(number[--n]);
+ 	}
+-	kebab_early_putc(' ');
+-	kebab_early_putc(':');
+-	kebab_early_putc(' ');
++	kebab_early_rawputc(' ');
++	kebab_early_rawputc(':');
++	kebab_early_rawputc(' ');
+ 	for (const char *p = label; p != 0 && *p != 0; p++) {
+-		kebab_early_putc(*p);
++		kebab_early_rawputc(*p);
+ 	}
+-	kebab_early_putc('\n');
++	kebab_early_rawputc('\n');
+ }
+ 
+ static void
+ kebab_early_string(const char *s)
+ {
+ 	while (*s) {
+-		kebab_early_putc(*s++);
++		kebab_early_rawputc(*s++);
+ 	}
+ }
+ 
+@@ -249,7 +249,7 @@
+ 	}
+ 	digits[18] = 0;
+ 	kebab_early_string(digits);
+-	kebab_early_putc('\n');
++	kebab_early_rawputc('\n');
+ }
+ 
+ void
+@@ -266,4 +266,16 @@
+ {
+ 	early_disabled = 1;
+ }
++
++/* Probes that print characters without a marker go through this entry point: it
++ * only emits while the last marker was kept, so a suppressed marker cannot be
++ * followed by a flood of text (filesystem names, paths, whole buffers). */
++void
++kebab_early_putc(char c)
++{
++	if (kebab_mark_suppressed && !kebab_probe_verbose()) {
++		return;
++	}
++	kebab_early_rawputc(c);
++}
+ #endif /* KEBAB */

@@ -1,0 +1,33 @@
+--- a/bsd/dev/arm/cons.c
++++ b/bsd/dev/arm/cons.c
+@@ -13,6 +13,7 @@
+  * Indirect driver for console.
+  */
+ #include <kern/locks.h>
++#include <pexpert/pexpert.h>
+ #include <machine/cons.h>
+ #include <sys/param.h>
+ #include <sys/systm.h>
+@@ -157,11 +158,22 @@
+ 		kebab_early_mark(284, "cnwrite");
+ 		kebab_early_hex((unsigned long long)uio_resid(uio));
+ 	}
++	/*
++	 * KEBAB: userland console output is dropped unless kebab-console=1. Once
++	 * daemons start they write megabytes of binary log data here and it paints
++	 * over the panel, hiding the markers that identify the boot stage.
++	 */
++	int kebab_console = 0;
++	(void)PE_parse_boot_argn("kebab-console", &kebab_console, sizeof(kebab_console));
++
+ 	while (uio_resid(uio) > 0) {
+ 		ssize_t want = MIN(uio_resid(uio), (ssize_t)sizeof(buffer));
+ 		if (uiomove(buffer, (int)want, uio) != 0) {
+ 			return EFAULT;
+ 		}
++		if (!kebab_console) {
++			continue;
++		}
+ 		/* console_write() feeds the console ring, and _cnputc() hands every
+ 		 * character to boot_progress_putc() while boot progress is active, so
+ 		 * userland bytes never reach the panel. The early framebuffer writer

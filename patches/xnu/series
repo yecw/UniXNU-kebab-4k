@@ -180,6 +180,15 @@ pending/adapt-0367-after-0366.patch
 10063-kebab-no287288.patch
 10063-kebab-no293print.patch
 10063-kebab-keep-trim.patch
-10063-kebab-keep-trim2.patch
 10063-kebab-watchdog-policy.patch
 10063-kebab-fbguard.patch
+10063-kebab-consquiet.patch
+10063-kebab-hexbudget.patch
+10063-kebab-putcgate.patch
+10063-kebab-charbudget.patch
+10063-kebab-rowpack.patch
+10063-kebab-execprobe.patch
+10063-kebab-keep347.patch
+10063-kebab-noputc.patch
+10063-kebab-execfilt.patch
+10063-kebab-keep348.patch

@@ -1,0 +1,15 @@
+--- a/bsd/kern/kebab_dyldcache.c
++++ b/bsd/kern/kebab_dyldcache.c
+@@ -1354,6 +1354,12 @@
+ 	KEBAB_DSC_MARK(324, "dsc: signatures registered");
+ 	KEBAB_DSC_HEX(registered);
+ 	KEBAB_DSC_HEX(failed);
++	{
++		/* Experiment: stop our console after the cache registration so any
++		 * further panel output can be attributed to a different writer. */
++		extern void kebab_early_disable(void);
++		kebab_early_disable();
++	}
+ 	{
+ 		/*
+ 		 * Self-test: ask the kernel's trust cache about the shared cache's

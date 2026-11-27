@@ -1,0 +1,10 @@
+--- a/osfmk/arm64/kebab_early.c
++++ b/osfmk/arm64/kebab_early.c
+@@ -192,6 +192,7 @@
+ 	case 341:   /* cs validate: codedirectory */
+ 	case 344:   /* alloc_ptpage: avail below physBase */
+ 	case 347:   /* exec: name */
++	case 348:   /* exec count */
+ 		return true;
+ 	default:
+ 		return false;

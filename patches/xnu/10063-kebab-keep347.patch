@@ -1,0 +1,10 @@
+--- a/osfmk/arm64/kebab_early.c
++++ b/osfmk/arm64/kebab_early.c
+@@ -191,6 +191,7 @@
+ 	case 336:   /* cs blob: macf verdict */
+ 	case 341:   /* cs validate: codedirectory */
+ 	case 344:   /* alloc_ptpage: avail below physBase */
++	case 347:   /* exec: name */
+ 		return true;
+ 	default:
+ 		return false;

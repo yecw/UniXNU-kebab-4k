@@ -1,0 +1,44 @@
+--- a/osfmk/arm64/kebab_early.c
++++ b/osfmk/arm64/kebab_early.c
+@@ -284,9 +284,23 @@
+ void
+ kebab_early_putc(char c)
+ {
+-	if (kebab_mark_suppressed && !kebab_probe_verbose()) {
++	/* Free-standing characters (paths, filesystem names, console writes) are
++	 * dropped: every diagnostic now goes through kebab_early_mark/hex, and the
++	 * loose callers used to paint whole buffers over the panel. */
++	if (!kebab_probe_verbose()) {
+ 		return;
+ 	}
+ 	kebab_early_rawputc(c);
++}
++
++void
++kebab_early_name(const char *name)
++{
++	if (kebab_mark_suppressed || kebab_putc_budget == 0) {
++		return;
++	}
++	for (int i = 0; i < 16 && name != NULL && name[i] != '\0'; i++) {
++		kebab_early_rawputc(name[i]);
++	}
+ }
+ #endif /* KEBAB */
+--- a/bsd/kern/kern_exec.c
++++ b/bsd/kern/kern_exec.c
+@@ -943,12 +943,9 @@
+ 	 * console entry, so it cannot flood. */
+ 	{
+ 		extern void kebab_early_mark(unsigned, const char *);
+-		extern void kebab_early_putc(char);
++		extern void kebab_early_name(const char *);
+ 		kebab_early_mark(347, "exec:");
+-		for (int kebab_i = 0; kebab_i < 16 && p->p_name[kebab_i] != '\0'; kebab_i++) {
+-			kebab_early_putc(p->p_name[kebab_i]);
+-		}
+-		kebab_early_putc('\n');
++		kebab_early_name(p->p_name);
+ 	}
+ #endif
+ 

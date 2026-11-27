@@ -1,0 +1,29 @@
+--- a/osfmk/arm64/kebab_early.c
++++ b/osfmk/arm64/kebab_early.c
+@@ -107,6 +107,12 @@
+ 		return;
+ 	}
+ 	kebab_putc_budget--;
++	/* Never let the row cursor leave the panel: out-of-range rows are what turned
++	 * the glyphs into repeating fragments once the boot got long. */
++	if (early_row >= EARLY_ROWS) {
++		early_row = EARLY_TOP_ROW;
++		early_col = 0;
++	}
+ 	if (!early_started) {
+ 		early_started = 1;
+ 		kebab_early_clear_row();
+--- a/bsd/kern/kebab_dyldcache.c
++++ b/bsd/kern/kebab_dyldcache.c
+@@ -1351,9 +1351,8 @@
+ 	for (uint32_t i = 0; i < plan->file_count; i++) {
+ 		(void)kebab_dsc_register_file(plan, &plan->files[i], &registered, &failed);
+ 	}
+-	KEBAB_DSC_MARK(324, "dsc: signatures registered");
+-	KEBAB_DSC_HEX(registered);
+-	KEBAB_DSC_HEX(failed);
++	KEBAB_DSC_MARK(324, "dsc: reg/failed");
++	KEBAB_DSC_HEX(((unsigned long long)registered << 8) | failed);
+ 	{
+ 		/*
+ 		 * Self-test: ask the kernel's trust cache about the shared cache's

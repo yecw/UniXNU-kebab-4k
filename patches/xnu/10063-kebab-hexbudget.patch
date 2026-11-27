@@ -1,0 +1,34 @@
+--- a/osfmk/arm64/kebab_early.c
++++ b/osfmk/arm64/kebab_early.c
+@@ -154,6 +154,7 @@
+ #define KEBAB_PROBE_VERBOSE 0
+ 
+ static bool kebab_mark_suppressed;
++static unsigned kebab_hex_budget;   /* hex values allowed after this mark */
+ 
+ static bool
+ kebab_probe_verbose(void)
+@@ -198,9 +199,11 @@
+ 	}
+ 	if (!kebab_probe_verbose() && !kebab_mark_kept(stage)) {
+ 		kebab_mark_suppressed = true;
++		kebab_hex_budget = 0;
+ 		return;
+ 	}
+ 	kebab_mark_suppressed = false;
++	kebab_hex_budget = 4;   /* a kept mark may print a few values, not a flood */
+ 	char number[4];
+ 	unsigned int n = 0;
+ 
+@@ -232,9 +235,10 @@
+ kebab_early_hex(uint64_t value)
+ {
+ 	char digits[19];
+-	if (kebab_mark_suppressed) {
++	if (kebab_mark_suppressed || kebab_hex_budget == 0) {
+ 		return;
+ 	}
++	kebab_hex_budget--;
+ 	int i;
+ 
+ 	digits[0] = '0';

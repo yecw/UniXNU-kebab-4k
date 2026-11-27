@@ -61,7 +61,8 @@ archives = [
   "build-kebab-stubs.py",
   "build-kebab-storage.py",
   # Display: bind the original IOMobileFramebuffer Legacy lifecycle to the GOP backend.
-  "build-gop-minimal-display.py --archive-name libNativeLegacyDisplay.late.a",
+  # Display is wired but not booted yet; enabling it takes the panel over.
+  # "build-gop-minimal-display.py --archive-name libNativeLegacyDisplay.late.a",
   # Original-PMGR bridge: package/ShengPlatformPower.cpp and this builder are
   # taken from UniXNU-pipa (kits/pipa, scripts/), not rewritten here.
   "build-platform-power.py",
@@ -162,18 +163,18 @@ size_mib = 64   # kernel + packed Data seed; the boot partition is 96 MiB
 loader = "firmware"
 title = "kebab first boot: source 4K XNU to console"
 dram_size = "0xC0000000"   # must match the hardware DTS memory node
-panic_screen = true
+panic_screen = false   # the panic screen dumped stale ramoops over our marks
 # The early console prints arm_init stages on the panel; no reset probe (SMC
 # SYSTEM_RESET does not reset this board, so it only hangs the kernel).
 # TEMPORARY: print a message through panic() at a chosen point; the panic screen
 # draws it on the panel (no console, no UART). Remove once the point is answered.
 # No entry probe: this is the baseline boot image.
 kernel_args = [
-  "-v",
-  # Early debug output mask and platform/IPI arguments of the working SM8250 ports:
-  # Qualcomm never raises the SGIs that ICC_SGI1R_EL1 asks for, so IPIs have to be
-  # software-pended SPIs (pipa and gts7xlwifi records, UniXNU boot-argument reference).
-  "debug=0x14e",
+  # "-v",   (console flood)
+  # IPI arguments of the working SM8250 ports: Qualcomm never raises the SGIs that
+  # ICC_SGI1R_EL1 asks for, so IPIs have to be software-pended SPIs.
+  # No debug=0x14e: its DB_KPRT bit routes every printf to the panel and turns the
+  # screen into a hexdump of the log buffer instead of our marks.
   "armcpu-self-ipi=1",
   "armcpu-spi-ipi=1",
   "armcpu-diagnostics=1",
@@ -185,11 +186,11 @@ kernel_args = [
   "launchdsuffix=release",
   "amfi_get_out_of_my_way=1",
   "rootrw=0",
-  "keepsyms=1",
+  # "keepsyms=1",   (console flood)
   "cpus=1",
   # Ask kernel_bootstrap/kernel_bootstrap_thread to print every phase on the
   # console; the panel is the only log this board has.
-  "startup_debug=1",
+  # "startup_debug=1",   (console flood)
   "kt_fixed_zones=120",
   # dyld's libIgnition asks security.mac.img4.ignition_blob; the Image4 handler
   # never returns on this port, so 10063-kebab-image4-ignition.patch answers
@@ -211,14 +212,14 @@ kernel_args = [
   # the kernel writes launchd's disabled.plist for it and nothing else.
   "kebab-disable-watchdogd=1",
   # Display bring-up: register the legacy framebuffer and drive it from the GOP backend.
-  "offline-legacy-register=1",
-  "offline-legacy-gop=1",
-  "offline-legacy-pm=1",
-  "offline-legacy-validate=1",
-  "offline-legacy-transfer=1",
-  "offline-legacy-cpu-present=1",
-  "offline-legacy-phase=4",
-  "offline-legacy-unit-scale=2",
+  # "offline-legacy-register=1",
+  # "offline-legacy-gop=1",
+  # "offline-legacy-pm=1",
+  # "offline-legacy-validate=1",
+  # "offline-legacy-transfer=1",
+  # "offline-legacy-cpu-present=1",
+  # "offline-legacy-phase=4",
+  # "offline-legacy-unit-scale=2",
   # kebab code-signing policy: unsigned Mach-O ok, trust-cache classification,
   # entitlements answered, unsealed-root shared cache accepted (0x1|0x2|0x4|0x8).
   "kebab_cs=15",

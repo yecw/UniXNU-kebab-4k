@@ -2,12 +2,12 @@ diff --git a/osfmk/arm64/kebab_early.c b/osfmk/arm64/kebab_early.c
 index 8b214b8..0b971fa 100644
 --- a/osfmk/arm64/kebab_early.c
 +++ b/osfmk/arm64/kebab_early.c
-@@ -146,61 +146,22 @@ static bool
+@@ -146,61 +146,23 @@ static bool
  kebab_mark_kept(unsigned int stage)
  {
  	switch (stage) {
 -	case 243:   /* root not sealed, continuing */
--	case 258:   /* panic text */
+ 	case 258:   /* panic text */
 -	case 260:   /* volume lookup matched */
 -	case 262:   /* cache mount returned */
 -	case 270:   /* cache done stage/error */
