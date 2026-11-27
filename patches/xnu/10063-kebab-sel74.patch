@@ -1,0 +1,38 @@
+--- a/iokit/Kernel/arm/KebabFramebuffer.cpp
++++ b/iokit/Kernel/arm/KebabFramebuffer.cpp
+@@ -1034,12 +1034,30 @@
+ 		out[0] = fFB->fColorRemapMode;
+ 		outCount = 1;
+ 		break;
+-	case kKebabFBSupportedFrameInfo:
+-		/* Donor (iOS16/20H392) _kern_SupportedFrameInfo uses scalar
+-		 * index/count and a 64-byte trace-key string; the 21H461 shape is
+-		 * not re-audited. No trace-key backend here; never invent a mode. */
+-		ret = kIOReturnUnsupported;
++	case kKebabFBSupportedFrameInfo: {
++		/*
++		 * 21H461 makes this call fatal: the framework hands our IOReturn back to
++		 * QuartzCore, which stops display initialisation before the first swap.
++		 * The selector is a trace-key subscription, not display geometry (0315),
++		 * so answer it honestly: zero trace keys, and a zeroed structure the
++		 * caller may read as "none available". 79 and 88 discard their errors.
++		 */
++		uint8_t none[64];
++		if (args->scalarOutputCount > 0) {
++			out[0] = 0;
++			outCount = 1;
++		}
++		bzero(none, sizeof(none));
++		if (args->structureOutput != NULL && args->structureOutputSize > 0) {
++			bzero(args->structureOutput, args->structureOutputSize);
++		} else if (args->structureOutputDescriptor != NULL) {
++			args->structureOutputDescriptor->writeBytes(0, none,
++			    args->structureOutputDescriptor->getLength() < sizeof(none) ?
++			    args->structureOutputDescriptor->getLength() : sizeof(none));
++		}
++		ret = kIOReturnSuccess;
+ 		break;
++	}
+ 	case kKebabFBCopyDisplayedSurface: {
+ 		uint32_t layer = args->scalarInputCount > 0 ? (uint32_t)args->scalarInput[0] : 0;
+ 		uint32_t id;

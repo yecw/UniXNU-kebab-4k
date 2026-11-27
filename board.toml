@@ -236,9 +236,6 @@ kernel_args = [
   # Hand the panel over to CoreAnimation on the first present: without it the
   # early console keeps painting over the UI.
   "kebabfb_noconsole=1",
-  # Experiment: answer the iOS 17 selector 88 with success (GFander's accepted
-  # iOS 16 run never saw it). Remove once its semantics are known.
-  "kebabfb_sel88=1",
   # Bring-up instrument: panic before exec with the cache-path probe result, so
   # the numbers are visible on the panic screen (marks are painted over).
 ]
