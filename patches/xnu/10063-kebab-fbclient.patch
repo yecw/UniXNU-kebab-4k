@@ -1,0 +1,73 @@
+--- a/iokit/Kernel/arm/KebabFramebuffer.cpp
++++ b/iokit/Kernel/arm/KebabFramebuffer.cpp
+@@ -66,6 +66,11 @@
+ 
+ static void kebab_publish_canvas(IOService *provider, uint32_t width, uint32_t height);
+ extern "C" int kebab_display_start(IOService *provider);
++/* Early-panel markers shared with osfmk/arm64/kebab_early.c. They are
++ * declared at file scope: clang rejects an extern declaration inside a
++ * function body ("expected unqualified-id"). */
++extern "C" void kebab_early_mark(unsigned int, const char *);
++extern "C" void kebab_early_hex(unsigned long long);
+ 
+ extern "C" int kebab_console_muted;
+ int kebab_console_muted;      /* read by the console path */
+@@ -195,6 +200,8 @@
+ 	uint32_t      fLayerSurface[KEBAB_FB_LAYERS]; /* displayed per layer */
+ 
+ 	bool start(IOService *provider) APPLE_KEXT_OVERRIDE;
++	IOReturn newUserClient(task_t owningTask, void *securityID, UInt32 type,
++	    OSDictionary *properties, IOUserClient **handler) APPLE_KEXT_OVERRIDE;
+ 	void addClient(IOMobileFramebufferUserClient *client);
+ 	void removeClient(IOMobileFramebufferUserClient *client);
+ 	void swap(const uint8_t *rec);
+@@ -226,16 +233,37 @@
+ };
+ 
+ OSDefineMetaClassAndStructors(IOMobileFramebufferUserClient, IOUserClient);
++
++/* Connection attempts: IOServiceOpen on this service lands here. The base
++ * implementation falls back to the kIOUserClientClassKey property
++ * ("IOMobileFramebufferUserClient"), so the return value is the whole
++ * answer: success means a user client was created, attached and started. */
++IOReturn
++AppleCLCD::newUserClient(task_t owningTask, void *securityID, UInt32 type,
++    OSDictionary *properties, IOUserClient **handler)
++{
++	IOReturn ret;
+ 
++	kebab_early_mark(352, "fb: newUserClient");
++	kebab_early_hex((unsigned long long)type);
++	ret = IOService::newUserClient(owningTask, securityID, type, properties, handler);
++	kebab_early_mark(352, "fb: newUserClient ret");
++	kebab_early_hex((unsigned long long)ret);
++	return ret;
++}
++
+ bool
+ AppleCLCD::start(IOService *provider)
+ {
+ 	PE_Video video;
+ 	int native = 0;
+ 
++	kebab_early_mark(353, "fb: AppleCLCD start");
+ 	if (!IOService::start(provider)) {
++		kebab_early_mark(354, "fb: AppleCLCD start failed");
+ 		return false;
+ 	}
++	kebab_early_mark(354, "fb: AppleCLCD started");
+ 	fVsyncCount = 0;
+ 	fSwapID = 0;
+ 	fQueuedID = 0;
+--- a/osfmk/arm64/kebab_early.c
++++ b/osfmk/arm64/kebab_early.c
+@@ -202,6 +202,9 @@
+ 	case 349:   /* fb: start */
+ 	case 350:   /* fb: started */
+ 	case 351:   /* pe: toplevel */
++	case 352:   /* fb: newUserClient */
++	case 353:   /* fb: AppleCLCD start */
++	case 354:   /* fb: AppleCLCD started */
+ 		return true;
+ 	default:
+ 		return false;

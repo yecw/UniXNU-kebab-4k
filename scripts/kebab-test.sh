@@ -1,0 +1,115 @@
+#!/bin/sh
+# Build, pack, optionally flash, then read the USB console.
+#
+#   kebab-test.sh                 build + pack only
+#   kebab-test.sh --flash         also flash boot_b (needs the phone in fastboot)
+#   kebab-test.sh --capture N     read the CDC-ACM console for N seconds first
+#   kebab-test.sh --flash --capture 60
+#
+# The image is named after the kernel digest, so a boot log can always be traced
+# back to the exact kernel that produced it. Everything runs from this repository;
+# pass UNIXNU=/path if the UniXNU checkout lives elsewhere.
+set -eu
+
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+UNIXNU=${UNIXNU:-$(cd "$ROOT/../UniXNU" && pwd)}
+OS_NAME=${OS_NAME:-ipados-17.7.11-21H461}
+IPSW=${IPSW:-$ROOT/../ipsw/iPad_Pro_HFR_17.7.11_21H461_Restore.ipsw}
+UEFI=${UEFI:-$ROOT/../Mu-Silicium}
+EDK2=${EDK2:-$UEFI/Mu_Basecore}
+WORK=${WORK:-$ROOT/../kebabwork}
+TRUSTCACHE=${TRUSTCACHE:-$WORK/trustcache/kebab-merged-static.trustcache}
+DATA_RAMDISK=${DATA_RAMDISK:-$UNIXNU/build/owner-data-fixture/owner-data-skip.dbr}
+OUT=${OUT:-$ROOT/build/kebab-test}
+
+FLASH=0
+CAPTURE=0
+while [ $# -gt 0 ]; do
+	case $1 in
+	--flash) FLASH=1 ;;
+	--capture) CAPTURE=$2; shift ;;
+	*) echo "unknown argument: $1" >&2; exit 2 ;;
+	esac
+	shift
+done
+
+export PATH="/opt/homebrew/bin:/opt/homebrew/opt/llvm/bin:$PATH"
+export UNIXNU_NO_PRAM=1
+export UNIXNU_GITHUB_PROXY=https://gh-proxy.com/
+if [ -z "${UNIXNU_UNIQUE_CHIP_ID:-}" ] && [ -f "$ROOT/../secrets/UNIXNU_UNIQUE_CHIP_ID" ]; then
+	UNIXNU_UNIQUE_CHIP_ID=$(cat "$ROOT/../secrets/UNIXNU_UNIQUE_CHIP_ID")
+	export UNIXNU_UNIQUE_CHIP_ID
+fi
+
+mkdir -p "$OUT"
+
+echo "=== patch series ==="
+"$UNIXNU"/../UniXNU-kebab-stevedang/scripts/check-patch-series.py 2>/dev/null |
+	tail -1 || python3 "$ROOT/scripts/check-patch-series.py" | tail -1
+
+echo "=== kernel ==="
+( cd "$UNIXNU" && ./unixnu kernel -D "$ROOT" --uefi "$UEFI" --edk2 "$EDK2" \
+	--os "$OS_NAME" --ipsw "$IPSW" --target DEBUG -j 10 ) | tail -2
+KERNEL=$UNIXNU/out/kebab/$OS_NAME/kebab/kernel/kernel.macho
+SHA=$(shasum -a 256 "$KERNEL" | cut -c1-16)
+echo "kernel $SHA"
+
+echo "=== payload ==="
+( cd "$UNIXNU" && ./unixnu payload -D "$ROOT" --uefi "$UEFI" --os "$OS_NAME" --ipsw "$IPSW" \
+	--target DEBUG -j 10 --owner-trust-cache "$TRUSTCACHE" --data-ramdisk "$DATA_RAMDISK" ) | tail -1
+
+echo "=== image ==="
+cp "$WORK/SILICIUM_UEFI-good.fd" "$OUT/fd.bin"
+dd if="$UNIXNU/out/kebab/$OS_NAME/kebab/payload/payload.img" of="$OUT/fd.bin" \
+	bs=4096 seek=$((0x300000 / 4096)) conv=notrunc status=none
+IMG=$WORK/unixnu-kebab-$SHA.img
+sh "$ROOT/scripts/pack-bootimg.sh" "$OUT/fd.bin" "$ROOT/../prep/dtb/kebab-live.dtb" "$IMG" | tail -1
+echo "image $IMG"
+
+if [ "$CAPTURE" -gt 0 ]; then
+	echo "=== console ($CAPTURE s) ==="
+	python3 - "$CAPTURE" <<'PY'
+import glob, os, select, sys, time
+
+seconds = int(sys.argv[1])
+fd = None
+data = b""
+end = time.time() + seconds
+while time.time() < end:
+    if fd is None:
+        ports = glob.glob("/dev/cu.usbmodem*")
+        if ports:
+            try:
+                fd = os.open(ports[0], os.O_RDONLY | os.O_NONBLOCK)
+            except OSError:
+                fd = None
+    if fd is not None:
+        try:
+            ready, _, _ = select.select([fd], [], [], 0.3)
+        except OSError:
+            fd = None
+            continue
+        if ready:
+            try:
+                chunk = os.read(fd, 65536)
+            except OSError:
+                chunk = b""
+            if chunk:
+                data += chunk
+if fd is not None:
+    os.close(fd)
+text = data.decode("utf-8", "replace")
+interesting = [l for l in text.splitlines()
+               if not l.startswith("0x") and l.strip() and not l.startswith("335")
+               and not l.startswith("336")]
+print("\n".join(interesting[-60:]))
+PY
+fi
+
+if [ "$FLASH" -eq 1 ]; then
+	echo "=== flash ==="
+	fastboot devices | head -1
+	fastboot flash boot_b "$IMG" | tail -2
+	fastboot --set-active=b | tail -1
+	fastboot reboot | tail -1
+fi
