@@ -66,3 +66,21 @@
 
 **注意**：candidate 需要**已链接的内核**（带 slide），而 archives 在内核链接之前运行；因此
 `make-display-plan.py` 要么读上一次构建的 `kernel/kernel.macho`，要么在 prelink 之后单独跑。
+
+## 关键发现：sheng 的构建器不能整体复用
+
+`build-gop-legacy-display.py`（28.8 KB）其实编译的是 **sheng 整套 bring-up kit**：
+`LegacyDisplayProbe`、`HidInputProbe`、`KeyStoreProbe`、`BootProcessProbe`、`BootUiTraceProbe`、
+`BootLog`、`BootReset`、`TouchProbe`、`CpuFreqProbe`、`GpuPowerProbe`、`WifiProbe`/`WifiNet`、
+`AdspProbe`、`AudioProbe`/`ShengAudioService`、`ButtonProbe`、`BacklightProbe`/`AppleARMBacklight`、
+`BatteryProbe`/`ShengBattery`、`DisplayTimingProbe`…… 依赖 `kits/sheng/*` 与 WiFi/音频驱动。
+
+**结论**：不能把 sheng 的构建器搬过来，应为 kebab 写一个**只含显示**的极小构建器：
+
+1. 编译 `drivers/GopFramebuffer/NativeLegacyDisplay.cpp`（组件 `GopFramebuffer` 的源码）；
+2. 如有需要，再编译一个最小的 board 探针（复用 `LegacyDisplayProbe.cpp` 里与本板相关的部分，
+   去掉 hid/keystore/boot-process/touch/audio/wifi 等无关块）；
+3. 产出 `libGopFramebuffer.late.a`（参考 `UniXNU/scripts/build-gop-framebuffer.py` 的链接方式）。
+
+**已完成且可复用**：`make-display-plan.py`（审计 candidate/plan）、审计通过、
+`IOMobileGraphicsFamily` 已在 prelink roots（内核 `eb3cfa8c`）。

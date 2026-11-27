@@ -205,7 +205,7 @@ def code(data,info):
     sec=next(s for g in info['segments'] for s in g['sections'] if s['name']=='__text');return data[sec['fileoff']:sec['fileoff']+sec['size']]
 require(code(raw,image)==code(late.read_bytes(),macho(late.read_bytes())),'Only owned initializer section registration changes')
 r=json.loads((ROOT/'build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOPlatformExpert.cpo.json').read_text().strip().rstrip(','))
-cmd=[];args=r['arguments'];i=0;source=ROOT/'kits/sheng/LegacyDisplayProbe.cpp'
+cmd=[];args=r['arguments'];i=0;source=next(p for p in (ROOT/'kits/sheng/LegacyDisplayProbe.cpp', ROOT/'scripts/LegacyDisplayProbe.cpp', ROOT/'package/LegacyDisplayProbe.cpp') if p.exists())
 while i<len(args):
     value=args[i]
     if value==r['file']:cmd.append(str(source))

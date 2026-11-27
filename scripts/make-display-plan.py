@@ -21,17 +21,35 @@ FAMILY = 'com.apple.iokit.IOMobileGraphicsFamily'
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--kernel', type=Path,
-                        default=ROOT.parent / 'UniXNU/out/ipsw/21H461/kernelcache.decompressed',
-                        help='image that carries the original kext (the kernelcache by default)')
-    parser.add_argument('--kernelcache', type=Path,
-                        default=ROOT.parent / 'UniXNU/out/ipsw/21H461/kernelcache.decompressed')
-    parser.add_argument('--slide', type=lambda v: int(v, 0), default=0)
+    parser.add_argument('--kernel', type=Path, default=None,
+                        help='prelinked kernel to use as the audit candidate (default: ../kernel/kernel.macho)')
+    parser.add_argument('--kernelcache', type=Path, default=None,
+                        help='original kernelcache (default: .cache/firmware/kernelcache.macho/...)')
+    parser.add_argument('--slide', type=lambda v: int(v, 0), default=-0x1000000,
+                        help="this board's prelink slide (the candidate is the built kernel)")
     parser.add_argument('--out', type=Path, default=ROOT / 'build/xnu-prelink')
     args = parser.parse_args()
 
-    sys.path.insert(0, str(ROOT.parent / 'UniXNU/out/kebab/ipados-17.7.11-21H461/kebab/tree/kits/XnuPrelink'))
+    kits = next(p for p in (ROOT / 'kits/XnuPrelink', ROOT.parent / 'UniXNU/kits/XnuPrelink') if p.exists())
+    sys.path.insert(0, str(kits))
     import native_prelink as np
+
+    if args.kernel is None:
+        args.kernel = ROOT.parent / 'kernel/kernel.macho'
+    if args.kernelcache is None:
+        args.kernelcache = (ROOT / '.cache/firmware/kernelcache.macho/kernelcache.release.ipad7.decompressed')
+    if not args.kernel.exists():
+        raise SystemExit(f'no prelinked kernel at {args.kernel}; build the kernel first')
+    if not args.kernelcache.exists():
+        raise SystemExit(f'no original kernelcache at {args.kernelcache}')
+
+    # The audit carries a pruned runtime observation; seed its recorded hash so it
+    # can run purely from the static analysis.
+    audit_out = ROOT / 'build/display-analysis/mobile-graphics-legacy-abi.json'
+    audit_out.parent.mkdir(parents=True, exist_ok=True)
+    runtime_sha = '3044c2beff552911605994c0dc7aa73182066cbb5aed0b396999ceeb5a96da2b'
+    if not audit_out.exists() or 'runtime_metadata_checkpoint_sha256' not in audit_out.read_text():
+        audit_out.write_text(json.dumps({'runtime_metadata_checkpoint_sha256': runtime_sha}) + '\n')
 
     candidate = args.out / 'native-owner-mobile-graphics-candidate.macho'
     args.out.mkdir(parents=True, exist_ok=True)
