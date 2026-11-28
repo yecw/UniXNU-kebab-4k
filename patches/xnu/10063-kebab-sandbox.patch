@@ -10,7 +10,7 @@
  bsd/kern/kern_csr.c			optional config_csr
 --- /dev/null
 +++ b/bsd/kern/kebab_sandbox.c
-@@ -0,0 +1,70 @@
+@@ -0,0 +1,90 @@
 +/*
 + * Permissive "Sandbox" MAC policy for KEBAB.
 + *
@@ -29,12 +29,25 @@
 + * board: it registers a policy of the same name that refuses execs, which shows
 + * up as EXEC_EXIT_REASON_SECURITY_POLICY for cfprefsd and friends.
 + */
++/* KEBAB is defined by the machine's pexpert header, so it must be included
++ * before the guard: inside it, the whole file compiles to nothing. */
++#include <pexpert/pexpert.h>
++
 +#if defined(KEBAB)
 +
-+#include <kern/startup.h>
-+#include <security/mac_policy.h>
++#include <sys/types.h>
 +#include <sys/proc.h>
++#include <sys/socket.h>
++#include <sys/uio.h>
++#include <sys/kauth.h>
 +#include <sys/systm.h>
++#include <kern/startup.h>
++#include <security/mac.h>
++#include <security/mac_framework.h>
++#include <security/mac_policy.h>
++
++/* Prototype before the definition: bsd compiles with -Wmissing-prototypes. */
++int kebab_sandbox_install(void);
 +
 +static uint64_t kebab_sandbox_seen;
 +
@@ -48,10 +61,18 @@
 +	}
 +
 +	switch (call) {
++	case 0x43: {    /* container expected: 17.7.11 treats ENOENT as fatal */
++		/* libsystem_sandbox stores the answer through arg; report "no container"
++		 * so launchd's _container_init() does not panic. */
++		int expected = 0;
++		if (copyout(&expected, arg, sizeof(expected)) != 0) {
++			return EFAULT;
++		}
++		return 0;
++	}
 +	case 4:         /* container path */
 +	case 5:         /* extension issue */
 +	case 6:         /* extension consume */
-+	case 0x43:      /* container expected */
 +		return ENOENT;
 +	default:
 +		return 0;
@@ -70,14 +91,42 @@
 +
 +static mac_policy_handle_t kebab_sandbox_handle;
 +
-+__startup_func
-+static void
-+kebab_sandbox_register(void)
++int
++kebab_sandbox_install(void)
 +{
 +	int error = mac_policy_register(&kebab_sandbox_conf, &kebab_sandbox_handle, NULL);
 +	printf("KEBAB Sandbox: permissive policy %s (%d)\n",
 +	    error ? "NOT registered" : "registered", error);
++	return error;
 +}
-+STARTUP(EARLY_BOOT, STARTUP_RANK_MIDDLE, kebab_sandbox_register);
 +
 +#endif /* KEBAB */
+--- a/bsd/kern/bsd_init.c
++++ b/bsd/kern/bsd_init.c
+@@ -587,6 +587,16 @@
+ 		/* Which build is this? The packaging step passes kebabbuild=<sha>. */
+ 		extern void kebab_early_build_banner(void);
+ 		kebab_early_build_banner();
++	}
++	{
++		/* MAC policies register from bsd_init in the reference port (sweet
++		 * 0035: after vfsinit), not from an early STARTUP: registering that
++		 * early leaves __mac_syscall with ENOPOLICY. */
++		extern int kebab_sandbox_install(void);
++		extern void kebab_early_mark(unsigned, const char *);
++		extern void kebab_early_hex(unsigned long long);
++		kebab_early_mark(369, "sandbox: install");
++		kebab_early_hex((unsigned long long)kebab_sandbox_install());
+ 	}
+ 	{
+ 		/* The display attaches to the platform expert recorded during top level
+--- a/osfmk/arm64/kebab_early.c
++++ b/osfmk/arm64/kebab_early.c
+@@ -229,6 +229,7 @@
+ 	case 366:   /* build banner */
+ 	case 367:   /* exit: */
+ 	case 368:   /* exec refused */
++	case 369:   /* sandbox: install */
+ 	case 352:   /* fb: newUserClient */
+ 	case 353:   /* fb: AppleCLCD start */
+ 	case 354:   /* fb: AppleCLCD started */
