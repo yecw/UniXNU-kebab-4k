@@ -1,0 +1,31 @@
+--- a/iokit/Kernel/arm/KebabFramebuffer.cpp
++++ b/iokit/Kernel/arm/KebabFramebuffer.cpp
+@@ -375,7 +375,10 @@
+ 		fLayerSurface[i] = 0;
+ 	}
+ 	PE_current_console(&video);
+-	fPhys = video.v_baseAddr;
++	/* DarwinBoot sets bit 0 of Video[0] as a validity flag, so the address it
++	 * reports is the panel base plus one. The early console uses the plain base
++	 * (kebab_early.c), and the surface must start there too. */
++	fPhys = video.v_baseAddr & ~0xFULL;
+ 	fWidth = (uint32_t)video.v_width;
+ 	fHeight = (uint32_t)video.v_height;
+ 	fRowBytes = (uint32_t)video.v_rowBytes;
+@@ -593,6 +596,16 @@
+ 			kebab_early_mark(358, "fb: present");
+ 			kebab_early_hex((unsigned long long)swapID);
+ 			kebab_early_hex((unsigned long long)fPhys);
++			if (fPixels != 0) {
++				/* Content fingerprint: if CoreAnimation writes into the panel
++				 * surface at all, this changes between presents. */
++				const uint32_t *scan = (const uint32_t *)fPixels;
++				uint64_t hash = 0xcbf29ce484222325ULL;
++				for (uint32_t i = 0; i < 4096; i++) {
++					hash = (hash ^ scan[i]) * 0x100000001b3ULL;
++				}
++				kebab_early_hex(hash);
++			}
+ 			if (present_logged == 3 && fPixels != 0) {
+ 				/* Decisive check: is this memory the panel? Paint a red box at the
+ 				 * top-left. If the screen shows it, the address is right and CA is

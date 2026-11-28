@@ -1,0 +1,111 @@
+--- a/bsd/kern/kern_exec.c
++++ b/bsd/kern/kern_exec.c
+@@ -6190,7 +6190,85 @@
+ #endif /* __has_feature(ptrauth_calls) */
+ 
+ _Atomic uint64_t libmalloc_experiment_factors = 0;
++
++
+ 
++#if defined(KEBAB)
++/*
++ * Retail CoreAnimation queries this ordinary Boolean preference, and CF's
++ * argument domain accepts the explicit NO (kebab reference port, patch 0394).
++ * Keep the real MobileGestalt identity; only the -cf backend format changes, so
++ * CA renders SDR BGRA8 instead of a deep (10-bit) buffer this port cannot copy.
++ */
++static int
++kebab_ca_framebuffer_arguments(struct image_params *imgp)
++{
++	static const char key[] = "-CAEnableDeepFramebuffer";
++	static const char arguments[] = "-CAEnableDeepFramebuffer\0NO";
++
++	if (imgp->ip_argc < 0 || imgp->ip_argc > NCARGS / sizeof(uint64_t) - 2 ||
++	    imgp->ip_envc < 0 || imgp->ip_startargv > imgp->ip_endargv ||
++	    imgp->ip_endargv > imgp->ip_endenvv ||
++	    imgp->ip_strendp != imgp->ip_endenvv) {
++		return EINVAL;
++	}
++	char *cursor = imgp->ip_startargv;
++	for (int i = 0; i < imgp->ip_argc; i++) {
++		size_t space = (size_t)(imgp->ip_endargv - cursor);
++		size_t length = strnlen(cursor, space);
++		if (length == space) {
++			return EINVAL;
++		}
++		if (length == sizeof(key) - 1 && !memcmp(cursor, key, sizeof(key) - 1)) {
++			return 0;
++		}
++		cursor += length + 1;
++	}
++	if (cursor != imgp->ip_endargv) {
++		return EINVAL;
++	}
++	for (int i = 0; i < imgp->ip_envc; i++) {
++		size_t space = (size_t)(imgp->ip_endenvv - cursor);
++		size_t length = strnlen(cursor, space);
++		if (length == space) {
++			return EINVAL;
++		}
++		cursor += length + 1;
++	}
++	size_t padding = (size_t)(imgp->ip_endenvv - cursor);
++	if (padding >= sizeof(uint64_t) || imgp->ip_strspace < 0 || imgp->ip_argspace < 0) {
++		return EINVAL;
++	}
++	size_t string_space = (size_t)imgp->ip_strspace + padding;
++	size_t argument_space = (size_t)imgp->ip_argspace + padding;
++	if (string_space < sizeof(arguments)) {
++		return E2BIG;
++	}
++	size_t new_padding = (string_space - sizeof(arguments)) % sizeof(uint64_t);
++	size_t used = sizeof(arguments) + new_padding;
++	if (string_space < used || argument_space < used + 2 * sizeof(uint64_t)) {
++		return E2BIG;
++	}
++	/* argv/env strings are still kernel-owned; the pointer vectors are built
++	 * later by exec_copyout_strings, so sliding the bytes is safe here. */
++	size_t environment_bytes = (size_t)(cursor - imgp->ip_endargv);
++	memmove(imgp->ip_endargv + sizeof(arguments), imgp->ip_endargv, environment_bytes);
++	memcpy(imgp->ip_endargv, arguments, sizeof(arguments));
++	imgp->ip_endargv += sizeof(arguments);
++	imgp->ip_strendp = cursor + sizeof(arguments);
++	memset(imgp->ip_strendp, 0, new_padding);
++	imgp->ip_strendp += new_padding;
++	imgp->ip_endenvv = imgp->ip_strendp;
++	imgp->ip_strspace = (int)(string_space - used);
++	imgp->ip_argspace = (int)(argument_space - used - 2 * sizeof(uint64_t));
++	imgp->ip_argc += 2;
++	{
++		extern void kebab_early_mark(unsigned, const char *);
++		kebab_early_mark(364, "ca: sdr8 argv");
++	}
++	return 0;
++}
++#endif /* KEBAB */
+ 
+ #if defined(KEBAB)
+ /*
+@@ -6226,6 +6304,12 @@
+ 			return 0;
+ 		}
+ 	}
++	{
++		int argument_error = kebab_ca_framebuffer_arguments(imgp);
++		if (argument_error) {
++			return argument_error;
++		}
++	}
+ 
+ 	char *cursor = imgp->ip_endargv;
+ 	if (imgp->ip_envc < 0 || imgp->ip_endenvv < cursor ||
+--- a/osfmk/arm64/kebab_early.c
++++ b/osfmk/arm64/kebab_early.c
+@@ -223,6 +223,7 @@
+ 	case 361:   /* ca: cpu fb env */
+ 	case 362:   /* fb: swap queued */
+ 	case 363:   /* fb: test pattern */
++	case 364:   /* ca: sdr8 argv */
+ 	case 352:   /* fb: newUserClient */
+ 	case 353:   /* fb: AppleCLCD start */
+ 	case 354:   /* fb: AppleCLCD started */
