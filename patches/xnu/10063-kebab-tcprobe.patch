@@ -1,0 +1,105 @@
+--- a/bsd/conf/files
++++ b/bsd/conf/files
+@@ -387,6 +387,7 @@
+ bsd/kern/kern_cs.c			standard
+ bsd/kern/kebab_amfi.c		standard
+ bsd/kern/kebab_sandbox.c		standard
++bsd/kern/kebab_tcprobe.c		standard
+ bsd/kern/kebab_codesign.c		standard
+ bsd/kern/kebab_dyldcache.c		standard
+ bsd/kern/kern_csr.c			optional config_csr
+--- /dev/null
++++ b/bsd/kern/kebab_tcprobe.c
+@@ -0,0 +1,67 @@
++/*
++ * Trust-cache probe for KEBAB.
++ *
++ * The port prelinks Apple's AppleMobileFileIntegrity, so the cdhash to "platform
++ * binary" decision is AMFI's: it asks libTrustCache, which can only answer when
++ * the kernel received a trust cache region through /chosen/memory-map/TrustCache
++ * and a trust cache runtime exists. When either is missing, the sandbox label
++ * update fails on every exec (EXEC_EXIT_REASON_SECURITY_POLICY), the WindowServer
++ * never stays up, and CoreAnimation only ever sends null swaps.
++ *
++ * Reads only, prints once, before launchd starts:
++ *   371 tc: probe
++ *     region=<0/1> length=<bytes> caches=<num_caches> paddr=<physical>
++ *     amfi=<pointer> tcversion=<TrustCache interface version>
++ *     loadModule=<non-zero when libTrustCache is wired> runtime=<trust cache runtime pointer>
++ */
++#include <pexpert/pexpert.h>
++
++#if defined(KEBAB)
++
++#include <libkern/amfi/amfi.h>
++#include <pexpert/device_tree.h>
++#include <sys/systm.h>
++#include <sys/trust_caches.h>
++
++/* Both are defined by the kernel but not exported in a header. */
++extern const amfi_t *amfi;
++extern TrustCacheRuntime_t *trust_cache_rt;
++
++void kebab_tcprobe(void);
++
++void
++kebab_tcprobe(void)
++{
++	extern void kebab_early_mark(unsigned, const char *);
++	extern void kebab_early_hex(unsigned long long);
++
++	DTEntry memory_map = (DTEntry)0;
++	const DTTrustCacheRange *range = NULL;
++	unsigned int prop_len = 0;
++	unsigned int region_found = 0;
++	unsigned long long length = 0;
++	unsigned long long paddr = 0;
++
++	kebab_early_mark(371, "tc: probe");
++
++	if (SecureDTLookupEntry((DTEntry)0, "chosen/memory-map", &memory_map) == kSuccess &&
++	    SecureDTGetProperty(memory_map, "TrustCache",
++	    (const void **)&range, &prop_len) == kSuccess && range != NULL &&
++	    prop_len == sizeof(DTTrustCacheRange)) {
++		region_found = 1;
++		paddr = (unsigned long long)range->paddr;
++		length = (unsigned long long)range->length;
++	}
++	kebab_early_hex(region_found);
++	kebab_early_hex(length);
++	kebab_early_hex(paddr);
++
++	kebab_early_hex((unsigned long long)(uintptr_t)amfi);
++	if (amfi != NULL) {
++		kebab_early_hex((unsigned long long)amfi->TrustCache.version);
++		kebab_early_hex((unsigned long long)(uintptr_t)amfi->TrustCache.loadModule);
++	}
++	kebab_early_hex((unsigned long long)(uintptr_t)trust_cache_rt);
++}
++
++#endif /* KEBAB */
+--- a/bsd/kern/bsd_init.c
++++ b/bsd/kern/bsd_init.c
+@@ -602,6 +602,12 @@
+ 		if (PE_parse_boot_argn("kebab-sandbox", &kebab_sandbox_on,
+ 		    sizeof(kebab_sandbox_on)) && kebab_sandbox_on == 1) {
+ 			kebab_early_hex((unsigned long long)kebab_sandbox_install());
++	{
++		/* Step 1 of docs/plan-sheng-security.md: does AMFI actually have a
++		 * trust cache to classify platform binaries with? */
++		extern void kebab_tcprobe(void);
++		kebab_tcprobe();
++	}
+ 		} else {
+ 			kebab_early_hex(0xffffffffULL);   /* skipped */
+ 		}
+--- a/osfmk/arm64/kebab_early.c
++++ b/osfmk/arm64/kebab_early.c
+@@ -231,6 +231,7 @@
+ 	case 368:   /* exec refused */
+ 	case 369:   /* sandbox: install */
+ 	case 370:   /* exec label forced */
++	case 371:   /* tc: probe */
+ 	case 352:   /* fb: newUserClient */
+ 	case 353:   /* fb: AppleCLCD start */
+ 	case 354:   /* fb: AppleCLCD started */
