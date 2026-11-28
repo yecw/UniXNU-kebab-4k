@@ -1,0 +1,40 @@
+--- a/osfmk/arm64/sleh.c
++++ b/osfmk/arm64/sleh.c
+@@ -1689,6 +1689,27 @@
+ #endif
+ 
+ 	codes[1] = fault_addr;
++#if defined(KEBAB)
++	{
++		/* Which user fault kills a process, and why? SpringBoard dies with
++		 * SIGBUS and the display therefore never gets a render client, so the
++		 * address, the VM result and the fault type are the useful facts. */
++		extern void kebab_early_mark(unsigned, const char *);
++		extern void kebab_early_name(const char *);
++		extern void kebab_early_hex(unsigned long long);
++		extern char *proc_best_name(proc_t);
++		static unsigned abort_marks;
++		if (abort_marks < 8) {
++			abort_marks++;
++			kebab_early_mark(373, "user abort");
++			kebab_early_name(proc_best_name(current_proc()));
++			kebab_early_hex((unsigned long long)codes[1]);
++			kebab_early_hex((unsigned long long)(unsigned)codes[0]);
++			kebab_early_hex((unsigned long long)(unsigned)fault_type);
++			kebab_early_hex((unsigned long long)(unsigned)fault_code);
++		}
++	}
++#endif
+ #if __has_feature(ptrauth_calls)
+ 	bool is_data_abort = (ESR_EC(esr) == ESR_EC_DABORT_EL0);
+ 	if (user_fault_addr_matches_pac_error_code(fault_addr, is_data_abort)) {
+--- a/osfmk/arm64/kebab_early.c
++++ b/osfmk/arm64/kebab_early.c
+@@ -233,6 +233,7 @@
+ 	case 370:   /* exec label forced */
+ 	case 371:   /* tc: probe */
+ 	case 372:   /* tc: reload */
++	case 373:   /* user abort */
+ 	case 352:   /* fb: newUserClient */
+ 	case 353:   /* fb: AppleCLCD start */
+ 	case 354:   /* fb: AppleCLCD started */
