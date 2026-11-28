@@ -187,7 +187,9 @@ kernel_args = [
   "ufsroot=userdata",
   "ufsmedia_root=2",
   "launchdsuffix=release",
-  "amfi_get_out_of_my_way=1",
+  # No amfi_get_out_of_my_way: AMFI and its trust caches are real on this port now,
+  # and the bypass suppresses the platform-binary decision (every cs blob was
+  # classified platform=0, which is what makes launchd refuse SystemOS binaries).
   "rootrw=0",
   # "keepsyms=1",   (console flood)
   "cpus=1",
