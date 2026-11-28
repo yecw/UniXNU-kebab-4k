@@ -225,3 +225,5 @@ pending/adapt-0367-after-0366.patch
 10063-kebab-vsyncprobe3.patch
 10063-kebab-swapprobe.patch
 10063-kebab-paneltest.patch
+10063-kebab-caenv-basename.patch
+10063-kebab-pattern2.patch

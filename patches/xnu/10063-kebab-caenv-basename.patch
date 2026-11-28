@@ -1,0 +1,29 @@
+--- a/bsd/kern/kern_exec.c
++++ b/bsd/kern/kern_exec.c
+@@ -6208,11 +6208,24 @@
+ 	unsigned enabled = 0;
+ 
+ 	if (!imgp->ip_ndp ||
+-	    imgp->ip_ndp->ni_cnd.cn_namelen != sizeof(name) - 1 ||
+-	    memcmp(imgp->ip_ndp->ni_cnd.cn_nameptr, name, sizeof(name) - 1) ||
+ 	    !PE_parse_boot_argn("kebabcf", &enabled, sizeof(enabled)) || enabled != 1) {
+ 		return 0;
+ 	}
++	/* launchd may exec backboardd by full path, so compare the basename. */
++	{
++		const char *nameptr = imgp->ip_ndp->ni_cnd.cn_nameptr;
++		unsigned namelen = (unsigned)imgp->ip_ndp->ni_cnd.cn_namelen;
++		unsigned base = 0;
++		for (unsigned k = 0; k < namelen; k++) {
++			if (nameptr[k] == '/') {
++				base = k + 1;
++			}
++		}
++		if (namelen - base != sizeof(name) - 1 ||
++		    memcmp(nameptr + base, name, sizeof(name) - 1)) {
++			return 0;
++		}
++	}
+ 
+ 	char *cursor = imgp->ip_endargv;
+ 	if (imgp->ip_envc < 0 || imgp->ip_endenvv < cursor ||

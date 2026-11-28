@@ -1,0 +1,20 @@
+--- a/iokit/Kernel/arm/KebabFramebuffer.cpp
++++ b/iokit/Kernel/arm/KebabFramebuffer.cpp
+@@ -597,10 +597,14 @@
+ 				/* Decisive check: is this memory the panel? Paint a red box at the
+ 				 * top-left. If the screen shows it, the address is right and CA is
+ 				 * not drawing; if nothing appears, the surface is the wrong memory. */
++				/* Magenta in the panel's BGRA order (0xAABBGGRR): unmistakable
++				 * against the firmware's red splash band. Centre of the screen so
++				 * it cannot be confused with it either. */
+ 				volatile uint32_t *px = (volatile uint32_t *)fPixels;
+-				for (uint32_t y = 0; y < 120; y++) {
+-					for (uint32_t x = 0; x < 240; x++) {
+-						px[(uint64_t)y * (fRowBytes / 4) + x] = 0xffff0000;
++				uint32_t cx = fWidth / 2, cy = fHeight / 2;
++				for (uint32_t y = cy - 200; y < cy + 200; y++) {
++					for (uint32_t x = cx - 200; x < cx + 200; x++) {
++						px[(uint64_t)y * (fRowBytes / 4) + x] = 0xffff00ff;
+ 					}
+ 				}
+ 				kebab_early_mark(363, "fb: test pattern written");
