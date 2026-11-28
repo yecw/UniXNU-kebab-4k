@@ -1,29 +1,25 @@
 --- a/iokit/Kernel/arm/KebabFramebuffer.cpp
 +++ b/iokit/Kernel/arm/KebabFramebuffer.cpp
-@@ -337,6 +337,13 @@
+@@ -337,6 +337,11 @@
  	IOReturn ret;
  
  	kebab_early_mark(352, "fb: newUserClient");
 +	{
 +		/* Who opens the framebuffer? Without a name a client count says nothing. */
 +		extern void kebab_early_name(const char *);
-+		char who[32];
-+		proc_selfname(who, sizeof(who));
-+		kebab_early_name(who);
++		kebab_early_name(proc_best_name(current_proc()));
 +	}
  	kebab_early_hex((unsigned long long)type);
  	ret = IOService::newUserClient(owningTask, securityID, type, properties, handler);
  	kebab_early_mark(352, "fb: newUserClient ret");
-@@ -573,6 +580,13 @@
+@@ -573,6 +580,11 @@
  		if (swap_logged < 8) {
  			swap_logged++;
  			kebab_early_mark(362, "fb: swap queued");
 +			{
 +				/* SwapEnd's caller: is anyone but backboardd submitting? */
 +				extern void kebab_early_name(const char *);
-+				char who[32];
-+				proc_selfname(who, sizeof(who));
-+				kebab_early_name(who);
++				kebab_early_name(proc_best_name(current_proc()));
 +			}
  			kebab_early_hex((unsigned long long)id);
  			kebab_early_hex((unsigned long long)get32(rec, 0x14c));
