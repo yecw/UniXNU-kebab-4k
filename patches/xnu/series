@@ -231,3 +231,5 @@ pending/adapt-0367-after-0366.patch
 10063-kebab-fphys.patch
 10063-kebab-portprobe.patch
 10063-kebab-banner.patch
+10063-kebab-sdr8off.patch
+10063-kebab-exitprobe.patch

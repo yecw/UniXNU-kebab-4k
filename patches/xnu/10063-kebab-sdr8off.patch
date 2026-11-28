@@ -1,0 +1,21 @@
+--- a/bsd/kern/kern_exec.c
++++ b/bsd/kern/kern_exec.c
+@@ -6305,9 +6305,15 @@
+ 		}
+ 	}
+ 	{
+-		int argument_error = kebab_ca_framebuffer_arguments(imgp);
+-		if (argument_error) {
+-			return argument_error;
++		/* Off by default: rewriting the argv vector is invasive and a boot with it
++		 * made backboardd retry display setup forever. Enable with kebabsdr8=1 to
++		 * test the SDR8 preference on its own. */
++		unsigned sdr8 = 0;
++		if (PE_parse_boot_argn("kebabsdr8", &sdr8, sizeof(sdr8)) && sdr8 == 1) {
++			int argument_error = kebab_ca_framebuffer_arguments(imgp);
++			if (argument_error) {
++				return argument_error;
++			}
+ 		}
+ 	}
+ 

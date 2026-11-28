@@ -1,0 +1,41 @@
+--- a/bsd/kern/kern_exit.c
++++ b/bsd/kern/kern_exit.c
+@@ -1503,6 +1503,28 @@
+ 	struct uthread *ut;
+ 	int error = 0;
+ 	bool proc_exiting = false;
++
++#if defined(KEBAB)
++	{
++		/* Who dies, and why? The display bring-up depends on backboardd and
++		 * SpringBoard staying alive; without this a missing client looks like a
++		 * rendering bug. Bounded so a respawn storm cannot flood the log. */
++		extern void kebab_early_mark(unsigned, const char *);
++		extern void kebab_early_name(const char *);
++		extern void kebab_early_hex(unsigned long long);
++		static unsigned exit_logged;
++		if (exit_logged < 40) {
++			exit_logged++;
++			kebab_early_mark(367, "exit:");
++			kebab_early_name(proc_best_name(p));
++			kebab_early_hex((unsigned long long)(unsigned)rv);
++			kebab_early_hex((unsigned long long)(exit_reason != OS_REASON_NULL ?
++			    exit_reason->osr_namespace : 0));
++			kebab_early_hex((unsigned long long)(exit_reason != OS_REASON_NULL ?
++			    exit_reason->osr_code : 0));
++		}
++	}
++#endif
+ 
+ #if DEVELOPMENT || DEBUG
+ 	/*
+--- a/osfmk/arm64/kebab_early.c
++++ b/osfmk/arm64/kebab_early.c
+@@ -227,6 +227,7 @@
+ 	case 364:   /* ca: sdr8 argv */
+ 	case 365:   /* surf: port */
+ 	case 366:   /* build banner */
++	case 367:   /* exit: */
+ 	case 352:   /* fb: newUserClient */
+ 	case 353:   /* fb: AppleCLCD start */
+ 	case 354:   /* fb: AppleCLCD started */
