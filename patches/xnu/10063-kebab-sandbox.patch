@@ -119,7 +119,7 @@
 +#endif /* KEBAB */
 --- a/bsd/kern/bsd_init.c
 +++ b/bsd/kern/bsd_init.c
-@@ -587,6 +587,16 @@
+@@ -587,6 +587,24 @@
  		/* Which build is this? The packaging step passes kebabbuild=<sha>. */
  		extern void kebab_early_build_banner(void);
  		kebab_early_build_banner();
