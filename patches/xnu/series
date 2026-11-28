@@ -243,3 +243,4 @@ pending/adapt-0367-after-0366.patch
 10063-kebab-allowexec.patch
 10063-kebab-quietlog.patch
 10063-kebab-tcprobe.patch
+10063-kebab-secondstatic.patch

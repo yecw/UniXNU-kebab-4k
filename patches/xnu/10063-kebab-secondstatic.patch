@@ -1,0 +1,72 @@
+--- a/bsd/kern/kern_trustcache.c
++++ b/bsd/kern/kern_trustcache.c
+@@ -288,7 +288,12 @@
+ 	bool allow_second_static_cache = false;
+ 	bool allow_engineering_caches = false;
+ 
+-#if CONFIG_SECOND_STATIC_TRUST_CACHE
++/* KEBAB ships two trust cache modules (the static cache and the SystemOS
++ * cryptex cache) and this build has no XNU config switch to enable the option,
++ * so it is compiled in for the board the way the reference patch enables
++ * NEGRONI. Without it the second module loads as an engineering cache, which
++ * the platform-binary decision does not consult. */
++#if CONFIG_SECOND_STATIC_TRUST_CACHE || defined(KEBAB)
+ 	allow_second_static_cache = true;
+ #endif
+ 
+@@ -455,7 +460,12 @@
+ 	bool allow_engineering_caches = false;
+ 	bool allow_legacy_caches = false;
+ 
+-#if CONFIG_SECOND_STATIC_TRUST_CACHE
++/* KEBAB ships two trust cache modules (the static cache and the SystemOS
++ * cryptex cache) and this build has no XNU config switch to enable the option,
++ * so it is compiled in for the board the way the reference patch enables
++ * NEGRONI. Without it the second module loads as an engineering cache, which
++ * the platform-binary decision does not consult. */
++#if CONFIG_SECOND_STATIC_TRUST_CACHE || defined(KEBAB)
+ 	allow_second_static_cache = true;
+ #endif
+ 
+@@ -951,7 +961,12 @@
+ SECURITY_READ_ONLY_LATE(bool) trust_cache_static_loaded = false;
+ SECURITY_READ_ONLY_LATE(TrustCache_t) trust_cache_static0 = {0};
+ 
+-#if CONFIG_SECOND_STATIC_TRUST_CACHE
++/* KEBAB ships two trust cache modules (the static cache and the SystemOS
++ * cryptex cache) and this build has no XNU config switch to enable the option,
++ * so it is compiled in for the board the way the reference patch enables
++ * NEGRONI. Without it the second module loads as an engineering cache, which
++ * the platform-binary decision does not consult. */
++#if CONFIG_SECOND_STATIC_TRUST_CACHE || defined(KEBAB)
+ SECURITY_READ_ONLY_LATE(TrustCache_t) trust_cache_static1 = {0};
+ #endif
+ 
+@@ -1077,7 +1092,12 @@
+ 			trust_cache = &trust_cache_static0;
+ 		}
+ 
+-#if CONFIG_SECOND_STATIC_TRUST_CACHE
++/* KEBAB ships two trust cache modules (the static cache and the SystemOS
++ * cryptex cache) and this build has no XNU config switch to enable the option,
++ * so it is compiled in for the board the way the reference patch enables
++ * NEGRONI. Without it the second module loads as an engineering cache, which
++ * the platform-binary decision does not consult. */
++#if CONFIG_SECOND_STATIC_TRUST_CACHE || defined(KEBAB)
+ 		if (trust_cache_rt->allowSecondStaticTC && (i == 1)) {
+ 			tc_type = kTCTypeStatic;
+ 			trust_cache = &trust_cache_static1;
+@@ -1165,7 +1185,12 @@
+ 	assert(tcRet.error == kTCReturnSuccess);
+ 	*num_static_trust_caches_ret += 1;
+ 
+-#if CONFIG_SECOND_STATIC_TRUST_CACHE
++/* KEBAB ships two trust cache modules (the static cache and the SystemOS
++ * cryptex cache) and this build has no XNU config switch to enable the option,
++ * so it is compiled in for the board the way the reference patch enables
++ * NEGRONI. Without it the second module loads as an engineering cache, which
++ * the platform-binary decision does not consult. */
++#if CONFIG_SECOND_STATIC_TRUST_CACHE || defined(KEBAB)
+ 	tcRet = amfi->TrustCache.getCapabilities(&trust_cache_static1, capabilities1_ret);
+ 	assert(tcRet.error == kTCReturnSuccess);
+ 	*num_static_trust_caches_ret += 1;
