@@ -12,14 +12,14 @@
 +		extern void kebab_early_mark(unsigned, const char *);
 +		extern void kebab_early_hex(unsigned long long);
 +		static unsigned sr_marks;
-+		if (sr_marks < 16) {
++		if (retval != KERN_SUCCESS && sr_marks < 16) {
 +			sr_marks++;
-+			kebab_early_mark(374, "sr: page");
++			kebab_early_mark(374, "sr: page fail");
 +			kebab_early_hex((unsigned long long)(unsigned)retval);
++			kebab_early_hex((unsigned long long)(unsigned)error_code);
 +			kebab_early_hex((unsigned long long)offset);
 +			kebab_early_hex((unsigned long long)length);
-+			kebab_early_hex((unsigned long long)slide_info_page_size);
-+			kebab_early_hex((unsigned long long)PAGE_SIZE);
++			kebab_early_hex((unsigned long long)pager->srp_backing_offset);
 +		}
 +	}
 +#endif
