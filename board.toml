@@ -245,6 +245,10 @@ kernel_args = [
   # Install the permissive "Sandbox" MAC policy in the kernel (the Apple kext
   # that registers that policy name is not prelinked).
   "kebab-sandbox=0",
+  # Port-specific: the sandbox label update has no profile data on this board,
+  # so the Apple policy refuses every daemon's exec (368). This keeps
+  # them running with an empty label instead of being killed.
+  "kebaballow=1",
   # Bring-up instrument: panic before exec with the cache-path probe result, so
   # the numbers are visible on the panic screen (marks are painted over).
 ]

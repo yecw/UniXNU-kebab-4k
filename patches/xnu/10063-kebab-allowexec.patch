@@ -1,0 +1,52 @@
+--- a/bsd/kern/kern_exec.c
++++ b/bsd/kern/kern_exec.c
+@@ -6979,6 +6979,39 @@
+ 			}
+ 
+ 			imgp->ip_mac_return = label_update_return;
++
++#if defined(KEBAB)
++			{
++				/*
++				 * Reference ports either install a permissive "Sandbox" policy or
++				 * run an iOS build whose libxpc tolerates the missing container
++				 * call. Neither applies here: this port keeps Apple's sandbox kext
++				 * prelinked (the kernel does not boot without it) and its
++				 * mpo_cred_check_label_update_execve hook refuses the label update
++				 * for every daemon, because the userland has no sandbox profiles
++				 * for it to resolve. That is the exec failure the 368 probe shows
++				 * for backboardd, cfprefsd and locationd.
++				 *
++				 * kebaballow=1 treats such a refusal as "no profile" instead of
++				 * fatal: the process keeps an empty sandbox label and runs. This
++				 * is a port-specific workaround, not an upstream behaviour.
++				 */
++				unsigned allow = 0;
++				if (label_update_return != 0 &&
++				    PE_parse_boot_argn("kebaballow", &allow, sizeof(allow)) &&
++				    allow == 1) {
++					extern void kebab_early_mark(unsigned, const char *);
++					extern void kebab_early_hex(unsigned long long);
++					static unsigned allowed;
++					if (allowed < 8) {
++						allowed++;
++						kebab_early_mark(370, "exec label forced");
++						kebab_early_hex((unsigned long long)(unsigned)label_update_return);
++					}
++					imgp->ip_mac_return = 0;
++				}
++			}
++#endif
+ 		}
+ 
+ 		mac_reset_ipc = mac_proc_check_inherit_ipc_ports(p, p->p_textvp, p->p_textoff, imgp->ip_vp, imgp->ip_arch_offset, imgp->ip_scriptvp);
+--- a/osfmk/arm64/kebab_early.c
++++ b/osfmk/arm64/kebab_early.c
+@@ -230,6 +230,7 @@
+ 	case 367:   /* exit: */
+ 	case 368:   /* exec refused */
+ 	case 369:   /* sandbox: install */
++	case 370:   /* exec label forced */
+ 	case 352:   /* fb: newUserClient */
+ 	case 353:   /* fb: AppleCLCD start */
+ 	case 354:   /* fb: AppleCLCD started */
