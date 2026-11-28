@@ -1,0 +1,45 @@
+--- a/bsd/kern/kebab_amfi.c
++++ b/bsd/kern/kebab_amfi.c
+@@ -98,10 +98,32 @@
+ 	return KERN_SUCCESS;
+ }
+ 
++
++/*
++ * These two entitlements are fatal when granted blindly: arm64's
++ * machine_task_process_signature() treats a task that "has"
++ * com.apple.private.custom-x18-abi (or .uexc) as one that uses a custom x18
++ * ABI, which this device does not allow, and kills the process with
++ * EXEC_EXIT_REASON_SECURITY_POLICY. Because the provider cannot parse real
++ * entitlements, it must never grant them.
++ */
++static bool
++kebab_amfi_fatal_entitlement(const char *name)
++{
++	if (name == NULL) {
++		return false;
++	}
++	return strcmp(name, "com.apple.private.custom-x18-abi") == 0 ||
++	       strcmp(name, "com.apple.private.uexc") == 0;
++}
++
+ static kern_return_t
+ kebab_amfi_query_boolean(__unused const void *os_entitlements,
+     __unused const char *entitlement_name)
+ {
++	if (kebab_amfi_fatal_entitlement(entitlement_name)) {
++		return KERN_DENIED;
++	}
+ 	/*
+ 	 * The port has no CoreEntitlements parser, so it cannot tell which
+ 	 * entitlement was asked for.  kebab_cs decides between "deny
+@@ -114,6 +136,9 @@
+ kebab_amfi_query_boolean_with_proc(__unused const proc_t proc,
+     __unused const char *entitlement_name)
+ {
++	if (kebab_amfi_fatal_entitlement(entitlement_name)) {
++		return KERN_DENIED;
++	}
+ 	/*
+ 	 * The port has no CoreEntitlements parser, so it cannot tell which
+ 	 * entitlement was asked for.  kebab_cs decides between "deny

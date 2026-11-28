@@ -1,0 +1,35 @@
+--- a/bsd/kern/kern_exec.c
++++ b/bsd/kern/kern_exec.c
+@@ -9133,6 +9133,22 @@
+ 	 */
+ 	if (imgp->ip_mac_return != 0) {
+ 		boot_progress_process_stage(proc_getpid(p),p->p_name,"exec MAC policy REFUSED");
++#if defined(KEBAB)
++		{
++			/* Our MACF policy refused an exec; name it and give the code so the
++			 * rule that is too strict can be found instead of guessed. */
++			extern void kebab_early_mark(unsigned, const char *);
++			extern void kebab_early_name(const char *);
++			extern void kebab_early_hex(unsigned long long);
++			static unsigned mac_logged;
++			if (mac_logged < 40) {
++				mac_logged++;
++				kebab_early_mark(368, "exec refused:");
++				kebab_early_name(p->p_name);
++				kebab_early_hex((unsigned long long)(unsigned)imgp->ip_mac_return);
++			}
++		}
++#endif
+ 		KERNEL_DEBUG_CONSTANT(BSDDBG_CODE(DBG_BSD_PROC, BSD_PROC_EXITREASON_CREATE) | DBG_FUNC_NONE,
+ 		    proc_getpid(p), OS_REASON_EXEC, EXEC_EXIT_REASON_SECURITY_POLICY, 0, 0);
+ 		signature_failure_reason = os_reason_create(OS_REASON_EXEC, EXEC_EXIT_REASON_SECURITY_POLICY);
+--- a/osfmk/arm64/kebab_early.c
++++ b/osfmk/arm64/kebab_early.c
+@@ -228,6 +228,7 @@
+ 	case 365:   /* surf: port */
+ 	case 366:   /* build banner */
+ 	case 367:   /* exit: */
++	case 368:   /* exec refused */
+ 	case 352:   /* fb: newUserClient */
+ 	case 353:   /* fb: AppleCLCD start */
+ 	case 354:   /* fb: AppleCLCD started */

@@ -106,7 +106,10 @@ roots = [
   "com.apple.kec.Libm",
   "com.apple.kec.corecrypto",
   "com.apple.security.AppleImage4",
-  "com.apple.security.sandbox",
+  # com.apple.security.sandbox is NOT a root: its policy refuses execs
+  # (EXEC_EXIT_REASON_SECURITY_POLICY for cfprefsd and friends). The kernel
+  # registers a permissive "Sandbox" policy of its own instead
+  # (bsd/kern/kebab_sandbox.c, reference sweet 0050).
 ]
 
 # Board device tree. dts/kebab.dts is the tree this unit runs: it keeps the
@@ -239,6 +242,9 @@ kernel_args = [
   # CPU framebuffer for the original CoreAnimation: without it CA keeps the
   # compressed GPU path and never produces a frame this port can copy.
   "kebabcf=1",
+  # SDR8 argument preference for the original CA (reference 0394). Off until the
+  # x18 entitlement fix made the system healthy enough to test it.
+  "kebabsdr8=1",
   # Bring-up instrument: panic before exec with the cache-path probe result, so
   # the numbers are visible on the panic screen (marks are painted over).
 ]
