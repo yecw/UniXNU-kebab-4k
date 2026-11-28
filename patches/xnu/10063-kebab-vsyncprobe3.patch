@@ -1,0 +1,13 @@
+--- a/iokit/Kernel/arm/KebabFramebuffer.cpp
++++ b/iokit/Kernel/arm/KebabFramebuffer.cpp
+@@ -468,7 +468,9 @@
+ 		/* Is the 60 Hz timer actually firing, and does SwapEnd leave a frame for
+ 		 * it? Bounded so a live timer cannot flood the log. */
+ 		static unsigned vsync_logged;
+-		if (vsync_logged < 12) {
++		/* Only the ticks that actually carry a frame matter here; the idle ones
++		 * burned the whole budget before backboardd ever swapped. */
++		if (present || vsync_logged < 2) {
+ 			vsync_logged++;
+ 			kebab_early_mark(357, "fb: vsync");
+ 			kebab_early_hex((unsigned long long)fb->fVsyncCount);
