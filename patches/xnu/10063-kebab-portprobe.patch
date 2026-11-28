@@ -1,0 +1,32 @@
+--- a/iokit/Kernel/arm/KebabSurface.cpp
++++ b/iokit/Kernel/arm/KebabSurface.cpp
+@@ -289,7 +289,18 @@
+ kebab_surface_port_in_task(KebabSurface *s, task_t task)
+ {
+ 	mach_port_name_t name = 0;
+-	IOUserClient::copyPortNameForObjectInTask(task, s, &name);
++	kern_return_t kr = IOUserClient::copyPortNameForObjectInTask(task, s, &name);
++	{
++		/* The caller (CA) needs a usable port here; a zero name means it can
++		 * never map the surface and will quietly not draw. */
++		static unsigned port_logged;
++		if (port_logged < 6) {
++			port_logged++;
++			kebab_early_mark(365, "surf: port");
++			kebab_early_hex((unsigned long long)kr);
++			kebab_early_hex((unsigned long long)name);
++		}
++	}
+ 	return name;
+ }
+ 
+--- a/osfmk/arm64/kebab_early.c
++++ b/osfmk/arm64/kebab_early.c
+@@ -224,6 +224,7 @@
+ 	case 362:   /* fb: swap queued */
+ 	case 363:   /* fb: test pattern */
+ 	case 364:   /* ca: sdr8 argv */
++	case 365:   /* surf: port */
+ 	case 352:   /* fb: newUserClient */
+ 	case 353:   /* fb: AppleCLCD start */
+ 	case 354:   /* fb: AppleCLCD started */
