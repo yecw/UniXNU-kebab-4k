@@ -10,7 +10,7 @@
  bsd/kern/kern_csr.c			optional config_csr
 --- /dev/null
 +++ b/bsd/kern/kebab_tcprobe.c
-@@ -0,0 +1,67 @@
+@@ -0,0 +1,83 @@
 +/*
 + * Trust-cache probe for KEBAB.
 + *
@@ -39,6 +39,7 @@
 +/* Both are defined by the kernel but not exported in a header. */
 +extern const amfi_t *amfi;
 +extern TrustCacheRuntime_t *trust_cache_rt;
++extern void load_static_trust_cache(void);
 +
 +void kebab_tcprobe(void);
 +
@@ -75,6 +76,21 @@
 +		kebab_early_hex((unsigned long long)(uintptr_t)amfi->TrustCache.loadModule);
 +	}
 +	kebab_early_hex((unsigned long long)(uintptr_t)trust_cache_rt);
++
++	if (trust_cache_rt != NULL) {
++		kebab_early_hex((unsigned long long)trust_cache_rt->allowSecondStaticTC);
++		kebab_early_hex((unsigned long long)trust_cache_rt->allowEngineeringTC);
++		kebab_early_hex((unsigned long long)(uintptr_t)trust_cache_rt->staticTCHead);
++		kebab_early_hex((unsigned long long)(uintptr_t)trust_cache_rt->engineeringTCHead);
++		kebab_early_hex((unsigned long long)(uintptr_t)(trust_cache_rt->mutableRT != NULL ?
++		    trust_cache_rt->mutableRT->loadableTCHead : NULL));
++		if (trust_cache_rt->staticTCHead == NULL) {
++			/* The first attempt ran before the host attached to the USB console,
++			 * so its diagnostics were lost. Retry now that they will be seen. */
++			kebab_early_mark(372, "tc: reload");
++			load_static_trust_cache();
++		}
++	}
 +}
 +
 +#endif /* KEBAB */
@@ -103,6 +119,16 @@
  	case 369:   /* sandbox: install */
  	case 370:   /* exec label forced */
 +	case 371:   /* tc: probe */
+ 	case 352:   /* fb: newUserClient */
+ 	case 353:   /* fb: AppleCLCD start */
+ 	case 354:   /* fb: AppleCLCD started */
+--- a/osfmk/arm64/kebab_early.c
++++ b/osfmk/arm64/kebab_early.c
+@@ -232,6 +232,7 @@
+ 	case 369:   /* sandbox: install */
+ 	case 370:   /* exec label forced */
+ 	case 371:   /* tc: probe */
++	case 372:   /* tc: reload */
  	case 352:   /* fb: newUserClient */
  	case 353:   /* fb: AppleCLCD start */
  	case 354:   /* fb: AppleCLCD started */
