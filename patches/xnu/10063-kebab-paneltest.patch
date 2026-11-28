@@ -1,0 +1,32 @@
+--- a/iokit/Kernel/arm/KebabFramebuffer.cpp
++++ b/iokit/Kernel/arm/KebabFramebuffer.cpp
+@@ -592,6 +592,19 @@
+ 			present_logged++;
+ 			kebab_early_mark(358, "fb: present");
+ 			kebab_early_hex((unsigned long long)swapID);
++			kebab_early_hex((unsigned long long)fPhys);
++			if (present_logged == 3 && fPixels != 0) {
++				/* Decisive check: is this memory the panel? Paint a red box at the
++				 * top-left. If the screen shows it, the address is right and CA is
++				 * not drawing; if nothing appears, the surface is the wrong memory. */
++				volatile uint32_t *px = (volatile uint32_t *)fPixels;
++				for (uint32_t y = 0; y < 120; y++) {
++					for (uint32_t x = 0; x < 240; x++) {
++						px[(uint64_t)y * (fRowBytes / 4) + x] = 0xffff0000;
++					}
++				}
++				kebab_early_mark(363, "fb: test pattern written");
++			}
+ 			kebab_early_hex((unsigned long long)get32(rec, 0x104));   /* layer mask */
+ 			/* The 21H461 swap record does not match the iOS 16 offsets this port
+ 			 * inherited, so dump the head of the record once and recover the real
+--- a/osfmk/arm64/kebab_early.c
++++ b/osfmk/arm64/kebab_early.c
+@@ -222,6 +222,7 @@
+ 	case 360:   /* surf: call */
+ 	case 361:   /* ca: cpu fb env */
+ 	case 362:   /* fb: swap queued */
++	case 363:   /* fb: test pattern */
+ 	case 352:   /* fb: newUserClient */
+ 	case 353:   /* fb: AppleCLCD start */
+ 	case 354:   /* fb: AppleCLCD started */

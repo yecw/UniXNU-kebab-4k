@@ -1,0 +1,29 @@
+--- a/iokit/Kernel/arm/KebabFramebuffer.cpp
++++ b/iokit/Kernel/arm/KebabFramebuffer.cpp
+@@ -563,6 +563,16 @@
+ 	IOLockLock(fLock);
+ 	if (id == 0) {
+ 		id = fSwapID;
++	}
++	{
++		/* SwapEnd reached the driver: the record is queued for the next tick. */
++		static unsigned swap_logged;
++		if (swap_logged < 8) {
++			swap_logged++;
++			kebab_early_mark(362, "fb: swap queued");
++			kebab_early_hex((unsigned long long)id);
++			kebab_early_hex((unsigned long long)get32(rec, 0x104));
++		}
+ 	}
+ 	memcpy(fPending, rec, KEBAB_FB_SWAP_REC_SIZE);
+ 	fPendingID = id;
+--- a/osfmk/arm64/kebab_early.c
++++ b/osfmk/arm64/kebab_early.c
+@@ -221,6 +221,7 @@
+ 	case 359:   /* swap words */
+ 	case 360:   /* surf: call */
+ 	case 361:   /* ca: cpu fb env */
++	case 362:   /* fb: swap queued */
+ 	case 352:   /* fb: newUserClient */
+ 	case 353:   /* fb: AppleCLCD start */
+ 	case 354:   /* fb: AppleCLCD started */
