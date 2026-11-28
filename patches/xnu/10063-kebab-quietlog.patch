@@ -1,0 +1,58 @@
+--- a/iokit/Kernel/arm/KebabFramebuffer.cpp
++++ b/iokit/Kernel/arm/KebabFramebuffer.cpp
+@@ -631,20 +631,6 @@
+ 			kebab_early_hex((unsigned long long)get32(rec, 0x150));
+ 			kebab_early_hex((unsigned long long)get32(rec, 0x9c));
+ 			kebab_early_hex((unsigned long long)get32(rec, 0xa0));
+-			/* The 21H461 swap record does not match the iOS 16 offsets this port
+-			 * inherited, so dump the head of the record once and recover the real
+-			 * layout instead of guessing again. */
+-			if (present_logged == 1) {
+-				/* 21H461 sends 1288 bytes, not the 1132 this port assumed, so dump
+-				 * the whole record once and recover where the ids, rects and mask
+-				 * really live instead of guessing again. */
+-				for (uint32_t off = 0; off < 1288; off += 28) {
+-					kebab_early_mark(359, "swap words");
+-					for (uint32_t k = 0; k < 28 && off + k < 1288; k += 4) {
+-						kebab_early_hex((unsigned long long)get32(rec, off + k));
+-					}
+-				}
+-			}
+ 		}
+ 	}
+ 	/* 21H461 record (reverse engineered from IOMobileFramebuffer 343.0.0):
+--- a/iokit/Kernel/arm/KebabSurface.cpp
++++ b/iokit/Kernel/arm/KebabSurface.cpp
+@@ -1085,7 +1085,9 @@
+ 		 * panel surface? Locking a surface it cannot map is one way CA stops
+ 		 * producing frames without saying so. */
+ 		static unsigned surf_logged;
+-		if (surf_logged < 32) {
++		/* 13 is Limits, which mediaserverd polls continuously; logging it buries
++		 * the interesting calls. */
++		if (selector != 13 && surf_logged < 12) {
+ 			char who[32];
+ 			surf_logged++;
+ 			proc_selfname(who, sizeof(who));
+--- a/iokit/Kernel/arm/KebabFramebuffer.cpp
++++ b/iokit/Kernel/arm/KebabFramebuffer.cpp
+@@ -963,7 +963,7 @@
+ 		extern void kebab_early_mark(unsigned, const char *);
+ 		extern void kebab_early_hex(unsigned long long);
+ 		static unsigned logged;
+-		if (logged < 40) {
++		if (logged < 16) {
+ 			logged++;
+ 			kebab_early_mark(355, "fb: selector");
+ 			kebab_early_hex((unsigned long long)selector);
+--- a/bsd/kern/kern_exec.c
++++ b/bsd/kern/kern_exec.c
+@@ -954,7 +954,7 @@
+ 			kebab_early_mark(348, "exec count");
+ 			kebab_early_hex((unsigned long long)kebab_exec_count);
+ 		}
+-		if (kebab_exec_named < 24 && strncmp(p->p_name, "xpcproxy", 8) != 0) {
++		if (kebab_exec_named < 10 && strncmp(p->p_name, "xpcproxy", 8) != 0) {
+ 			kebab_exec_named++;
+ 			kebab_early_mark(347, "exec:");
+ 			kebab_early_name(p->p_name);
