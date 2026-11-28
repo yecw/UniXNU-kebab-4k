@@ -106,8 +106,7 @@ roots = [
   "com.apple.kec.Libm",
   "com.apple.kec.corecrypto",
   "com.apple.security.AppleImage4",
-  # Not prelinked: its policy refuses execs (368 backboardd/cfprefsd code=1).
-  # The kernel registers a permissive "Sandbox" policy instead (kebab-sandbox=1).
+  "com.apple.security.sandbox",
 ]
 
 # Board device tree. dts/kebab.dts is the tree this unit runs: it keeps the
@@ -245,7 +244,7 @@ kernel_args = [
   "kebabsdr8=1",
   # Install the permissive "Sandbox" MAC policy in the kernel (the Apple kext
   # that registers that policy name is not prelinked).
-  "kebab-sandbox=1",
+  "kebab-sandbox=0",
   # Bring-up instrument: panic before exec with the cache-path probe result, so
   # the numbers are visible on the panic screen (marks are painted over).
 ]
