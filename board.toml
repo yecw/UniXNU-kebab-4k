@@ -106,10 +106,7 @@ roots = [
   "com.apple.kec.Libm",
   "com.apple.kec.corecrypto",
   "com.apple.security.AppleImage4",
-  # com.apple.security.sandbox is NOT a root: its policy refuses execs
-  # (EXEC_EXIT_REASON_SECURITY_POLICY for cfprefsd and friends). The kernel
-  # registers a permissive "Sandbox" policy of its own instead
-  # (bsd/kern/kebab_sandbox.c, reference sweet 0050).
+  "com.apple.security.sandbox",
 ]
 
 # Board device tree. dts/kebab.dts is the tree this unit runs: it keeps the

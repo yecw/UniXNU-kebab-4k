@@ -1,0 +1,53 @@
+--- a/iokit/Kernel/arm/KebabFramebuffer.cpp
++++ b/iokit/Kernel/arm/KebabFramebuffer.cpp
+@@ -561,7 +561,7 @@
+ void
+ AppleCLCD::swap(const uint8_t *rec)
+ {
+-	uint32_t id = get32(rec, 0x50);
++	uint32_t id = get32(rec, 0x98);       /* 21H461: swap id */
+ 
+ 	IOLockLock(fLock);
+ 	if (id == 0) {
+@@ -574,7 +574,7 @@
+ 			swap_logged++;
+ 			kebab_early_mark(362, "fb: swap queued");
+ 			kebab_early_hex((unsigned long long)id);
+-			kebab_early_hex((unsigned long long)get32(rec, 0x104));
++			kebab_early_hex((unsigned long long)get32(rec, 0x14c));
+ 		}
+ 	}
+ 	memcpy(fPending, rec, KEBAB_FB_SWAP_REC_SIZE);
+@@ -641,7 +641,12 @@
+ 			}
+ 		}
+ 	}
+-	uint32_t mask = get32(rec, 0x104);
++	/* 21H461 record (reverse engineered from IOMobileFramebuffer 343.0.0):
++	 * +0x98 swap id, +0x9c per-layer surface ids, +0xac source rect,
++	 * +0x10c destination rect, +0x14c layers touched this frame,
++	 * +0x150 layers whose surface is null (do not copy those). */
++	uint32_t mask = get32(rec, 0x14c);
++	uint32_t mask_null = get32(rec, 0x150);
+ 	uint32_t displayed[KEBAB_FB_LAYERS] = { 0, 0, 0, 0 };
+ 
+ 	if (!fConsolePaused) {
+@@ -655,14 +660,14 @@
+ 	}
+ 
+ 	for (uint32_t layer = 0; layer < KEBAB_FB_LAYERS; layer++) {
+-		uint32_t id = get32(rec, 0x54 + 4 * layer);
+-		const uint8_t *a = rec + 0x64 + 16 * layer;
+-		const uint8_t *b = rec + 0xc4 + 16 * layer;
++		uint32_t id = get32(rec, 0x9c + 4 * layer);
++		const uint8_t *a = rec + 0xac + 16 * layer;
++		const uint8_t *b = rec + 0x10c + 16 * layer;
+ 		int32_t sx = (int32_t)get32(a, 0), sy = (int32_t)get32(a, 4);
+ 		int32_t dx = (int32_t)get32(b, 0), dy = (int32_t)get32(b, 4);
+ 		int32_t w = (int32_t)get32(b, 8), h = (int32_t)get32(b, 12);
+ 
+-		if (!(mask & (1u << layer)) || id == 0) {
++		if (!(mask & (1u << layer)) || (mask_null & (1u << layer)) || id == 0) {
+ 			continue;
+ 		}
+ 		KebabSurface *s = kebab_surface_copy(id);

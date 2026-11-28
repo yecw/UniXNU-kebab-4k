@@ -10,7 +10,7 @@
  bsd/kern/kern_csr.c			optional config_csr
 --- /dev/null
 +++ b/bsd/kern/kebab_sandbox.c
-@@ -0,0 +1,98 @@
+@@ -0,0 +1,106 @@
 +/*
 + * Permissive "Sandbox" MAC policy for KEBAB.
 + *
@@ -64,12 +64,20 @@
 +	}
 +
 +	switch (call) {
-+	case 0x43: {    /* container expected: 17.7.11 treats ENOENT as fatal */
-+		/* libsystem_sandbox stores the answer through arg; report "no container"
-+		 * so launchd's _container_init() does not panic. */
-+		int expected = kebab_sandbox_container_expected;
-+		if (copyout(&expected, arg, sizeof(expected)) != 0) {
-+			return EFAULT;
++	case 0x43: {
++		/*
++		 * libsystem_sandbox passes a 16-byte array of two u64 user pointers and
++		 * expects a 64-bit value written through each; its caller treats the
++		 * syscall's return as fatal and returns early when the answer is zero.
++		 * (Disassembly of 21H461: sandbox_get_container_expected 0x1dd55b594,
++		 * _container_init 0x1cebc63cc.) Never fail: a non-zero return aborts
++		 * launchd, so even a bad pointer is reported as success.
++		 */
++		uint64_t targets[2] = { 0, 0 };
++		if (copyin(arg, targets, sizeof(targets)) == 0) {
++			uint64_t answer = (uint64_t)(unsigned)kebab_sandbox_container_expected;
++			(void)copyout(&answer, targets[0], sizeof(answer));
++			(void)copyout(&answer, targets[1], sizeof(answer));
 +		}
 +		return 0;
 +	}
@@ -119,12 +127,20 @@
 +	{
 +		/* MAC policies register from bsd_init in the reference port (sweet
 +		 * 0035: after vfsinit), not from an early STARTUP: registering that
-+		 * early leaves __mac_syscall with ENOPOLICY. */
++		 * early leaves __mac_syscall with ENOPOLICY. Off by default so the
++		 * kernel can be verified without the policy; kebab-sandbox=1 turns it
++		 * on. */
++		unsigned kebab_sandbox_on = 0;
 +		extern int kebab_sandbox_install(void);
 +		extern void kebab_early_mark(unsigned, const char *);
 +		extern void kebab_early_hex(unsigned long long);
 +		kebab_early_mark(369, "sandbox: install");
-+		kebab_early_hex((unsigned long long)kebab_sandbox_install());
++		if (PE_parse_boot_argn("kebab-sandbox", &kebab_sandbox_on,
++		    sizeof(kebab_sandbox_on)) && kebab_sandbox_on == 1) {
++			kebab_early_hex((unsigned long long)kebab_sandbox_install());
++		} else {
++			kebab_early_hex(0xffffffffULL);   /* skipped */
++		}
  	}
  	{
  		/* The display attaches to the platform expert recorded during top level

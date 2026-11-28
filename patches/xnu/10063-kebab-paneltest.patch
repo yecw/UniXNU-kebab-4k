@@ -1,11 +1,13 @@
 --- a/iokit/Kernel/arm/KebabFramebuffer.cpp
 +++ b/iokit/Kernel/arm/KebabFramebuffer.cpp
-@@ -592,6 +592,19 @@
+@@ -592,6 +592,21 @@
  			present_logged++;
  			kebab_early_mark(358, "fb: present");
  			kebab_early_hex((unsigned long long)swapID);
 +			kebab_early_hex((unsigned long long)fPhys);
-+			if (present_logged == 3 && fPixels != 0) {
++			/* Disabled: the panel memory is proven, and a test block would cover the
++			 * UI once CoreAnimation draws. */
++			if (0 && present_logged == 3 && fPixels != 0) {
 +				/* Decisive check: is this memory the panel? Paint a red box at the
 +				 * top-left. If the screen shows it, the address is right and CA is
 +				 * not drawing; if nothing appears, the surface is the wrong memory. */

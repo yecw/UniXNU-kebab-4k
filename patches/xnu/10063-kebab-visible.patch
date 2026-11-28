@@ -1,0 +1,11 @@
+--- a/iokit/Kernel/arm/KebabFramebuffer.cpp
++++ b/iokit/Kernel/arm/KebabFramebuffer.cpp
+@@ -74,7 +74,7 @@
+ extern "C" void kebab_early_name(const char *);
+ 
+ extern "C" int kebab_console_muted;
+-int kebab_console_muted = 1;  /* read by the console path; 0382 default: USB only */
++int kebab_console_muted;      /* read by the console path; 0 keeps the panel visible */
+ 
+ #if defined(KEBAB)
+ #include "KebabUserClientContract.h"
