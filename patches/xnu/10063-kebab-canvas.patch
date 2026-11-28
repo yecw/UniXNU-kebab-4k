@@ -1,0 +1,19 @@
+--- a/iokit/Kernel/arm/KebabFramebuffer.cpp
++++ b/iokit/Kernel/arm/KebabFramebuffer.cpp
+@@ -1272,8 +1272,14 @@
+ 		extern void kebab_early_mark(unsigned, const char *);
+ 		kebab_early_mark(350, "fb: started");
+ 	}
+-	/* canvas is the physical panel; GetDisplaySize is the logical display. */
+-	kebab_publish_canvas(provider, (uint32_t)fb->fWidth, (uint32_t)fb->fHeight);
++	/* Publish the logical size as the canvas, not the panel size. The original
++	 * IOMobileFramebufferGetCanvasSizes feeds these properties into a candidate
++	 * list and CoreAnimation's set_physical_and_canvas_sizes takes the last one;
++	 * 1080x2400 against a 1125x2436 GetDisplaySize makes it assemble at the
++	 * panel size and then ask IOSurfaceAccelerator to scale, which this port has
++	 * no driver for (reference 0417, docs/LAYOUT-SCALING-0541.md).
++	 * fOffX/fOffY already centre the panel inside the logical canvas. */
++	kebab_publish_canvas(provider, (uint32_t)fb->fLogicalW, (uint32_t)fb->fLogicalH);
+ 	IOLog("KEBAB FB: started %ux%u, presenting %ux%u\n",
+ 	    (uint32_t)fb->fWidth, (uint32_t)fb->fHeight, fb->fLogicalW, fb->fLogicalH);
+ 	return 0;
