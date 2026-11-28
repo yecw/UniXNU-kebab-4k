@@ -10,7 +10,7 @@
  bsd/kern/kern_csr.c			optional config_csr
 --- /dev/null
 +++ b/bsd/kern/kebab_sandbox.c
-@@ -0,0 +1,90 @@
+@@ -0,0 +1,98 @@
 +/*
 + * Permissive "Sandbox" MAC policy for KEBAB.
 + *
@@ -50,6 +50,9 @@
 +int kebab_sandbox_install(void);
 +
 +static uint64_t kebab_sandbox_seen;
++/* Answer for the container-expected call; kebab-sbx-expected=N overrides it so a
++ * boot-argument change alone can test the other answer. */
++static int kebab_sandbox_container_expected;
 +
 +static int
 +kebab_sandbox_syscall(struct proc *p, int call, __unused user_addr_t arg)
@@ -64,7 +67,7 @@
 +	case 0x43: {    /* container expected: 17.7.11 treats ENOENT as fatal */
 +		/* libsystem_sandbox stores the answer through arg; report "no container"
 +		 * so launchd's _container_init() does not panic. */
-+		int expected = 0;
++		int expected = kebab_sandbox_container_expected;
 +		if (copyout(&expected, arg, sizeof(expected)) != 0) {
 +			return EFAULT;
 +		}
@@ -94,6 +97,11 @@
 +int
 +kebab_sandbox_install(void)
 +{
++	unsigned expected = 0;
++
++	if (PE_parse_boot_argn("kebab-sbx-expected", &expected, sizeof(expected))) {
++		kebab_sandbox_container_expected = (int)expected;
++	}
 +	int error = mac_policy_register(&kebab_sandbox_conf, &kebab_sandbox_handle, NULL);
 +	printf("KEBAB Sandbox: permissive policy %s (%d)\n",
 +	    error ? "NOT registered" : "registered", error);
