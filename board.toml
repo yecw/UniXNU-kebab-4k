@@ -211,6 +211,11 @@ kernel_args = [
   "kebab_verify_root=1",
   # Split dyld shared cache: parse and log the mapping plan (dry run).
   "kebab_dsc=1",
+  # kebab_dsc only parses and logs the split-cache mapping plan; without the
+  # second switch the kernel never maps it, so pages inside the shared cache
+  # region are unmapped and every read faults with KERN_PROTECTION_FAILURE
+  # (373: SpringBoard, logd, containermanagerd, thermalmonitord).
+  "kebab_dsc_map=1",
   # AMFI launch-constraint relaxation (zzyc-owner-skip-launch-constraints).
   "no-lc=1",
   # The original watchdogd cannot check in without an Apple watchdog device;
