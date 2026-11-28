@@ -69,7 +69,8 @@ echo "kernel $SHA"
 
 echo "=== payload ==="
 ( cd "$UNIXNU" && ./unixnu payload -D "$ROOT" --uefi "$UEFI" --os "$OS_NAME" --ipsw "$IPSW" \
-	--target DEBUG -j 10 --owner-trust-cache "$TRUSTCACHE" --data-ramdisk "$DATA_RAMDISK" ) | tail -1
+	--target DEBUG -j 10 --owner-trust-cache "$TRUSTCACHE" --data-ramdisk "$DATA_RAMDISK" \
+	--kernel-arg kebabbuild=$SHA ) | tail -1
 
 echo "=== image ==="
 cp "$WORK/SILICIUM_UEFI-good.fd" "$OUT/fd.bin"

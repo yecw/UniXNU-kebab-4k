@@ -1,0 +1,77 @@
+--- a/osfmk/arm64/kebab_early.c
++++ b/osfmk/arm64/kebab_early.c
+@@ -12,6 +12,7 @@
+ #if defined(KEBAB)
+ #include <stdint.h>
+ #include <kern/misc_protos.h>
++#include <pexpert/pexpert.h>
+ 
+ #define KEBAB_EARLY_FB 0x9c000000ULL
+ static volatile uint32_t *early_fb = (volatile uint32_t *)(uintptr_t)KEBAB_EARLY_FB;
+@@ -307,8 +308,42 @@
+ 	__asm__ volatile("dsb sy" ::: "memory");
+ 	kebab_early_mark(24, "kernel framebuffer VA live");
+ }
++
++void kebab_early_name(const char *name);
++void kebab_early_rawputc(char c);
+ 
++/* Print the build id the packaging step passed as kebabbuild=<sha>, so a capture
++ * always says which kernel produced it. */
+ void
++kebab_early_build_banner(void)
++{
++	boot_args *args = PE_boot_args();
++	const char *cmd = args != NULL ? args->CommandLine : NULL;
++	static const char key[] = "kebabbuild=";
++	if (cmd == NULL) {
++		return;
++	}
++	for (const char *scan = cmd; scan[0] != '\0'; scan++) {
++		if (scan != cmd && scan[-1] != ' ') {
++			continue;
++		}
++		bool match = true;
++		for (unsigned i = 0; key[i] != '\0'; i++) {
++			if (scan[i] != key[i]) {
++				match = false;
++				break;
++			}
++		}
++		if (match) {
++			kebab_early_mark(366, "build:");
++			kebab_early_name(scan + sizeof(key) - 1);
++			kebab_early_rawputc('\n');
++			return;
++		}
++	}
++}
++
++void
+ kebab_early_disable(void)
+ {
+ 	early_disabled = 1;
+--- a/bsd/kern/bsd_init.c
++++ b/bsd/kern/bsd_init.c
+@@ -584,6 +584,11 @@
+ 		kebab_usb_start();
+ 	}
+ 	{
++		/* Which build is this? The packaging step passes kebabbuild=<sha>. */
++		extern void kebab_early_build_banner(void);
++		kebab_early_build_banner();
++	}
++	{
+ 		/* The display attaches to the platform expert recorded during top level
+ 		 * publication; its own work loop and timers need the kernel threads. */
+ 		extern int kebab_display_start_saved(void);
+--- a/osfmk/arm64/kebab_early.c
++++ b/osfmk/arm64/kebab_early.c
+@@ -225,6 +225,7 @@
+ 	case 363:   /* fb: test pattern */
+ 	case 364:   /* ca: sdr8 argv */
+ 	case 365:   /* surf: port */
++	case 366:   /* build banner */
+ 	case 352:   /* fb: newUserClient */
+ 	case 353:   /* fb: AppleCLCD start */
+ 	case 354:   /* fb: AppleCLCD started */
