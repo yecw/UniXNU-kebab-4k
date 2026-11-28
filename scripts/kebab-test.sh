@@ -18,7 +18,11 @@ IPSW=${IPSW:-$ROOT/../ipsw/iPad_Pro_HFR_17.7.11_21H461_Restore.ipsw}
 UEFI=${UEFI:-$ROOT/../Mu-Silicium}
 EDK2=${EDK2:-$UEFI/Mu_Basecore}
 WORK=${WORK:-$ROOT/../kebabwork}
-TRUSTCACHE=${TRUSTCACHE:-$WORK/trustcache/kebab-merged-static.trustcache}
+# Two unmodified modules: the static cache (2478) and the SystemOS cryptex cache
+# (76). DarwinBoot and the kernel expect each module to be byte-identical to the
+# IPSW with entries in ascending hash order; an ad-hoc merged single module was
+# rejected and left every SystemOS binary classified as non-platform.
+TRUSTCACHE=${TRUSTCACHE:-$WORK/trustcache/kebab-static-system.bundle}
 DATA_RAMDISK=${DATA_RAMDISK:-$UNIXNU/build/owner-data-fixture/owner-data-skip.dbr}
 OUT=${OUT:-$ROOT/build/kebab-test}
 
