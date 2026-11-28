@@ -1,0 +1,35 @@
+--- a/bsd/kern/kebab_dyldcache.c
++++ b/bsd/kern/kebab_dyldcache.c
+@@ -1387,7 +1387,12 @@
+ 	 * switch read as "\x01" and the absolute-directory check rejected it.
+ 	 * PE_parse_boot_arg_str() forces the string form.
+ 	 */
+-	if (!PE_parse_boot_arg_str("kebab_dsc", arg, sizeof(arg)) || arg[0] == '\0') {
++	boolean_t parsed = PE_parse_boot_arg_str("kebab_dsc", arg, sizeof(arg));
++	/* Say whether the argument arrived at all: the whole shared cache mapping
++	 * depends on it, and its absence is otherwise silent. */
++	printf("KEBAB DSC: boot arg parsed=%u value=\"%s\"\n", parsed ? 1u : 0u,
++	    parsed ? arg : "");
++	if (!parsed || arg[0] == '\0') {
+ 		KEBAB_DSC_MARK(304, "dsc: no boot arg");
+ 		return;
+ 	}
+--- a/osfmk/arm64/kebab_early.c
++++ b/osfmk/arm64/kebab_early.c
+@@ -199,6 +199,16 @@
+ 	case 270:   /* cache: done stage/error */
+ 	case 297:   /* owner-verified window */
+ 	case 299:   /* root verified query */
++	case 303:   /* dsc: boot called */
++	case 304:   /* dsc: no boot arg */
++	case 305:   /* dsc: dir not absolute */
++	case 306:   /* dsc: no plan memory */
++	case 311:   /* dsc: header read */
++	case 312:   /* dsc: candidates */
++	case 314:   /* dsc: subcache open failed */
++	case 315:   /* dsc: subcache uuid missing */
++	case 316:   /* dsc: open not vreg */
++	case 317:   /* dsc: open too small */
+ 	case 309:   /* dsc: plan ok */
+ 	case 310:   /* dsc: open main */
+ 	case 313:   /* dsc: resolved */
