@@ -1,0 +1,18 @@
+--- a/bsd/kern/kern_exec.c
++++ b/bsd/kern/kern_exec.c
+@@ -6281,8 +6281,13 @@
+ kebab_ca_framebuffer_environment(struct image_params *imgp)
+ {
+ 	static const char name[] = "backboardd";
+-	static const char key[] = "CA_DISABLE_FRAMEBUFFER_COMPRESSION=";
+-	static const char entry[] = "CA_DISABLE_FRAMEBUFFER_COMPRESSION=1";
++	/* CA_DISABLE_FRAMEBUFFER_COMPRESSION is a dead key in 21H461: the string
++	 * exists in QuartzCore (0x18974f1e8) but nothing reads it as an environment
++	 * variable or a CFString. CA_DEBUG_TRANSACTIONS is read (0x18957b820), and
++	 * its transaction logging tells us whether a render client ever commits a
++	 * layer update to the WindowServer, which is what a null swap means here. */
++	static const char key[] = "CA_DEBUG_TRANSACTIONS=";
++	static const char entry[] = "CA_DEBUG_TRANSACTIONS=1";
+ 	unsigned enabled = 0;
+ 
+ 	if (!imgp->ip_ndp ||
