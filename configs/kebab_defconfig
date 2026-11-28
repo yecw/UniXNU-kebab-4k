@@ -45,4 +45,9 @@ CONFIG_XNU_OWNER_ROOT_AUDIT=n
 CONFIG_XNU_OWNER_DATA_MOUNT=y
 CONFIG_XNU_OWNER_BOOT_MANIFEST=y
 CONFIG_XNU_NATIVE_CS_HASH_CACHE=y
+# The payload ships two trust cache modules: the static cache (2478 entries)
+# and the SystemOS cryptex cache (76). Without this the kernel loads the second
+# one as an engineering cache, which the platform-binary decision does not
+# consult, so every SystemOS binary is "non-platform" and its exec is refused.
+CONFIG_SECOND_STATIC_TRUST_CACHE=y
 CONFIG_XNU_OWNER_DATA_VOLUME_UUID="9CBCD367-CFD7-4EE8-B271-0AB8436F6BCA"

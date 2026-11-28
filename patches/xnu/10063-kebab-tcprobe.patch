@@ -80,19 +80,22 @@
 +#endif /* KEBAB */
 --- a/bsd/kern/bsd_init.c
 +++ b/bsd/kern/bsd_init.c
-@@ -602,6 +602,12 @@
+@@ -602,9 +602,15 @@
  		if (PE_parse_boot_argn("kebab-sandbox", &kebab_sandbox_on,
  		    sizeof(kebab_sandbox_on)) && kebab_sandbox_on == 1) {
  			kebab_early_hex((unsigned long long)kebab_sandbox_install());
-+	{
-+		/* Step 1 of docs/plan-sheng-security.md: does AMFI actually have a
-+		 * trust cache to classify platform binaries with? */
-+		extern void kebab_tcprobe(void);
-+		kebab_tcprobe();
-+	}
  		} else {
  			kebab_early_hex(0xffffffffULL);   /* skipped */
  		}
++	{
++		/* Step 1 of docs/plan-sheng-security.md: does AMFI actually have
++		 * a trust cache to classify platform binaries with? */
++		extern void kebab_tcprobe(void);
++		kebab_tcprobe();
++	}
+ 	}
+ 	{
+ 		/* The display attaches to the platform expert recorded during top level
 --- a/osfmk/arm64/kebab_early.c
 +++ b/osfmk/arm64/kebab_early.c
 @@ -231,6 +231,7 @@
