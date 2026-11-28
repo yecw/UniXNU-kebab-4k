@@ -1,0 +1,44 @@
+--- a/iokit/Kernel/arm/KebabSurface.cpp
++++ b/iokit/Kernel/arm/KebabSurface.cpp
+@@ -38,6 +38,9 @@
+ #include "KebabSurface.h"
+ 
+ #if defined(KEBAB)
++extern "C" void kebab_early_mark(unsigned int, const char *);
++extern "C" void kebab_early_name(const char *);
++extern "C" void kebab_early_hex(unsigned long long);
+ #include "KebabUserClientContract.h"
+ #include <IOKit/IOService.h>
+ #include <IOKit/IOUserClient.h>
+@@ -1066,6 +1069,20 @@
+     __unused IOExternalMethodDispatch *dispatch, __unused OSObject *target,
+     __unused void *reference)
+ {
++	{
++		/* Which IOSurface operations does the original framework drive on the
++		 * panel surface? Locking a surface it cannot map is one way CA stops
++		 * producing frames without saying so. */
++		static unsigned surf_logged;
++		if (surf_logged < 32) {
++			char who[32];
++			surf_logged++;
++			proc_selfname(who, sizeof(who));
++			kebab_early_mark(360, "surf: call");
++			kebab_early_name(who);
++			kebab_early_hex((unsigned long long)selector);
++		}
++	}
+ 	static const KebabUserClientMethod methods[] = {
+ 		{ kKebabSurfaceCreate, 0, 0 },
+ 		{ kKebabSurfaceLookup, 1, 0 },
+--- a/osfmk/arm64/kebab_early.c
++++ b/osfmk/arm64/kebab_early.c
+@@ -218,6 +218,8 @@
+ 	case 356:   /* fb: call */
+ 	case 357:   /* fb: vsync */
+ 	case 358:   /* fb: present */
++	case 359:   /* swap words */
++	case 360:   /* surf: call */
+ 	case 352:   /* fb: newUserClient */
+ 	case 353:   /* fb: AppleCLCD start */
+ 	case 354:   /* fb: AppleCLCD started */

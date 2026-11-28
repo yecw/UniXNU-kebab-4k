@@ -1,0 +1,112 @@
+--- a/bsd/kern/kern_exec.c
++++ b/bsd/kern/kern_exec.c
+@@ -6190,6 +6190,85 @@
+ #endif /* __has_feature(ptrauth_calls) */
+ 
+ _Atomic uint64_t libmalloc_experiment_factors = 0;
++
++
++#if defined(KEBAB)
++/*
++ * CPU framebuffer policy for the original CoreAnimation (kebab reference port,
++ * patch 0377). Retail CA honours this getenv switch; its preferences path is
++ * internal-build only. With framebuffer compression off, CA writes a linear
++ * surface this port can copy on the CPU. Opt in with kebabcf=1.
++ */
++static int
++kebab_ca_framebuffer_environment(struct image_params *imgp)
++{
++	static const char name[] = "backboardd";
++	static const char key[] = "CA_DISABLE_FRAMEBUFFER_COMPRESSION=";
++	static const char entry[] = "CA_DISABLE_FRAMEBUFFER_COMPRESSION=1";
++	unsigned enabled = 0;
++
++	if (!imgp->ip_ndp ||
++	    imgp->ip_ndp->ni_cnd.cn_namelen != sizeof(name) - 1 ||
++	    memcmp(imgp->ip_ndp->ni_cnd.cn_nameptr, name, sizeof(name) - 1) ||
++	    !PE_parse_boot_argn("kebabcf", &enabled, sizeof(enabled)) || enabled != 1) {
++		return 0;
++	}
++
++	char *cursor = imgp->ip_endargv;
++	if (imgp->ip_envc < 0 || imgp->ip_endenvv < cursor ||
++	    imgp->ip_strendp != imgp->ip_endenvv) {
++		return EINVAL;
++	}
++	for (int i = 0; i < imgp->ip_envc; i++) {
++		size_t space = (size_t)(imgp->ip_endenvv - cursor);
++		size_t length = strnlen(cursor, space);
++		if (length == space) {
++			return EINVAL;
++		}
++		if (length >= sizeof(key) - 1 && !memcmp(cursor, key, sizeof(key) - 1)) {
++			return 0;
++		}
++		cursor += length + 1;
++	}
++	size_t padding = (size_t)(imgp->ip_endenvv - cursor);
++	if (padding >= sizeof(uint64_t)) {
++		return EINVAL;
++	}
++	if (imgp->ip_argspace < 0 || imgp->ip_strspace < 0) {
++		return E2BIG;
++	}
++	size_t string_space = (size_t)imgp->ip_strspace + padding;
++	size_t argument_space = (size_t)imgp->ip_argspace + padding;
++	if (string_space < sizeof(entry)) {
++		return E2BIG;
++	}
++	size_t new_padding = (string_space - sizeof(entry)) % sizeof(uint64_t);
++	if (string_space < sizeof(entry) + new_padding ||
++	    argument_space < sizeof(entry) + sizeof(uint64_t) + new_padding) {
++		return E2BIG;
++	}
++	imgp->ip_strendp = cursor;
++	imgp->ip_strspace += (int)padding;
++	imgp->ip_argspace += (int)padding;
++	int error = exec_add_user_string(imgp, CAST_USER_ADDR_T(entry), UIO_SYSSPACE, TRUE);
++	if (error) {
++		return error;
++	}
++	imgp->ip_argspace -= sizeof(uint64_t);
++	imgp->ip_envc++;
++	while (imgp->ip_strspace % sizeof(uint64_t)) {
++		*imgp->ip_strendp++ = '\0';
++		imgp->ip_strspace--;
++		imgp->ip_argspace--;
++	}
++	imgp->ip_endenvv = imgp->ip_strendp;
++	{
++		extern void kebab_early_mark(unsigned, const char *);
++		kebab_early_mark(361, "ca: cpu fb env");
++	}
++	return 0;
++}
++#endif /* KEBAB */
+ 
+ static int
+ exec_add_apple_strings(struct image_params *imgp,
+@@ -6201,6 +6280,13 @@
+ 	ipc_port_t sright;
+ 	uint64_t local_experiment_factors = 0;
+ 
++#if defined(KEBAB)
++	error = kebab_ca_framebuffer_environment(imgp);
++	if (error) {
++		return error;
++	}
++#endif
++
+ 	/* exec_save_path stored the first string */
+ 	imgp->ip_applec = 1;
+ 
+--- a/osfmk/arm64/kebab_early.c
++++ b/osfmk/arm64/kebab_early.c
+@@ -220,6 +220,7 @@
+ 	case 358:   /* fb: present */
+ 	case 359:   /* swap words */
+ 	case 360:   /* surf: call */
++	case 361:   /* ca: cpu fb env */
+ 	case 352:   /* fb: newUserClient */
+ 	case 353:   /* fb: AppleCLCD start */
+ 	case 354:   /* fb: AppleCLCD started */

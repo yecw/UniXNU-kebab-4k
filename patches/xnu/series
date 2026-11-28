@@ -215,3 +215,10 @@ pending/adapt-0367-after-0366.patch
 10063-kebab-sel88.patch
 10063-kebab-callshapes.patch
 10063-kebab-sel74.patch
+10063-kebab-vsyncprobe.patch
+10063-kebab-vsyncprobe2.patch
+10063-kebab-swapids.patch
+10063-kebab-swapdump.patch
+10063-kebab-surfprobe.patch
+10063-kebab-recdump.patch
+10063-kebab-caenv.patch

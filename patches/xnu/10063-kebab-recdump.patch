@@ -1,0 +1,26 @@
+--- a/iokit/Kernel/arm/KebabFramebuffer.cpp
++++ b/iokit/Kernel/arm/KebabFramebuffer.cpp
+@@ -119,7 +119,7 @@
+ 	kKebabFBSetContrast             = 84,
+ };
+ 
+-#define KEBAB_FB_SWAP_REC_SIZE          0x46c
++#define KEBAB_FB_SWAP_REC_SIZE          0x508   /* 21H461 sends 1288 bytes */
+ #define KEBAB_FB_LAYERS                 4
+ #define KEBAB_FB_NOTIFY_TYPES           8
+ #define KEBAB_FB_NOTIFY_VSYNC           5
+@@ -585,9 +585,12 @@
+ 			 * inherited, so dump the head of the record once and recover the real
+ 			 * layout instead of guessing again. */
+ 			if (present_logged == 1) {
+-				for (uint32_t off = 0x40; off < 0x120; off += 28) {
++				/* 21H461 sends 1288 bytes, not the 1132 this port assumed, so dump
++				 * the whole record once and recover where the ids, rects and mask
++				 * really live instead of guessing again. */
++				for (uint32_t off = 0; off < 1288; off += 28) {
+ 					kebab_early_mark(359, "swap words");
+-					for (uint32_t k = 0; k < 28 && off + k < 0x120; k += 4) {
++					for (uint32_t k = 0; k < 28 && off + k < 1288; k += 4) {
+ 						kebab_early_hex((unsigned long long)get32(rec, off + k));
+ 					}
+ 				}

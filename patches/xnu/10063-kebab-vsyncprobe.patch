@@ -1,0 +1,48 @@
+--- a/iokit/Kernel/arm/KebabFramebuffer.cpp
++++ b/iokit/Kernel/arm/KebabFramebuffer.cpp
+@@ -464,6 +464,18 @@
+ 	}
+ 	IOLockUnlock(fb->fLock);
+ 
++	{
++		/* Is the 60 Hz timer actually firing, and does SwapEnd leave a frame for
++		 * it? Bounded so a live timer cannot flood the log. */
++		static unsigned vsync_logged;
++		if (vsync_logged < 12) {
++			vsync_logged++;
++			kebab_early_mark(357, "fb: vsync");
++			kebab_early_hex((unsigned long long)fb->fVsyncCount);
++			kebab_early_hex(present ? 1 : 0);
++		}
++	}
++
+ 	if (fb->fPowerOff) {
+ 		/* The panel is self-scan and has no backlight control: "off" is a
+ 		 * black buffer, done once instead of copying frames nobody sees. */
+@@ -560,6 +572,15 @@
+ void
+ AppleCLCD::present(const uint8_t *rec, uint32_t swapID)
+ {
++	{
++		static unsigned present_logged;
++		if (present_logged < 12) {
++			present_logged++;
++			kebab_early_mark(358, "fb: present");
++			kebab_early_hex((unsigned long long)swapID);
++			kebab_early_hex((unsigned long long)get32(rec, 0x54));
++		}
++	}
+ 	uint32_t mask = get32(rec, 0x104);
+ 	uint32_t displayed[KEBAB_FB_LAYERS] = { 0, 0, 0, 0 };
+ 
+--- a/osfmk/arm64/kebab_early.c
++++ b/osfmk/arm64/kebab_early.c
+@@ -216,6 +216,8 @@
+ 	case 351:   /* pe: toplevel */
+ 	case 355:   /* fb: selector */
+ 	case 356:   /* fb: call */
++	case 357:   /* fb: vsync */
++	case 358:   /* fb: present */
+ 	case 352:   /* fb: newUserClient */
+ 	case 353:   /* fb: AppleCLCD start */
+ 	case 354:   /* fb: AppleCLCD started */
