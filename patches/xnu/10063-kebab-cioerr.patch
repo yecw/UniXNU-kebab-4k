@@ -1,6 +1,6 @@
 --- a/bsd/vfs/vfs_cluster.c
 +++ b/bsd/vfs/vfs_cluster.c
-@@ -724,6 +724,64 @@
+@@ -724,6 +724,60 @@
  	int upl_abort_code = 0;
  	int page_in  = 0;
  	int page_out = 0;
@@ -50,14 +50,10 @@
 +				    (unsigned long long)(vp->v_flag & VISUNION) : 0));
 +				/* File size versus the aborted range: a read-ahead past
 +				 * the end of a sparse file is one way APFS says EIO. */
-+				{
-+					struct vnode_attr va;
-+					VATTR_INIT(&va);
-+					VATTR_WANTED(&va, va_data_size);
-+					kebab_early_hex((unsigned long long)
-+					    ((vp != NULLVP && vnode_getattr(vp, &va, NULL) == 0) ?
-+					    (unsigned long long)va.va_data_size : 0));
-+				}
++				/* ubc_getsize is a plain read of the cached size: the cluster
++				 * error path holds locks where vnode_getattr is not safe. */
++				kebab_early_hex((unsigned long long)
++				    ((vp != NULLVP) ? (unsigned long long)ubc_getsize(vp) : 0));
 +			}
 +		}
 +	}
