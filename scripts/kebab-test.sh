@@ -22,7 +22,10 @@ WORK=${WORK:-$ROOT/../kebabwork}
 # (76). DarwinBoot and the kernel expect each module to be byte-identical to the
 # IPSW with entries in ascending hash order; an ad-hoc merged single module was
 # rejected and left every SystemOS binary classified as non-platform.
-TRUSTCACHE=${TRUSTCACHE:-$WORK/trustcache/kebab-static-system.bundle}
+# Three modules like the reference (sheng: Static + SystemTrustCache +
+# AppTrustCache). Module 0 loads as the static cache, module 1 as the second
+# static cache (SystemOS platform status), module 2 as an engineering cache.
+TRUSTCACHE=${TRUSTCACHE:-$WORK/trustcache/kebab-static-system-app.bundle}
 # Data seed: 1 GiB sparse APFS container (seed-data-grow.py --gib 1), packed to
 # ~1.2 MB, matching the reference's 1024 MiB. The 32 MiB seed filled up and every
 # pageout returned ENOSPC, which marked pages in error and killed the daemons.

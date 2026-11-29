@@ -1,0 +1,36 @@
+--- a/bsd/kern/kern_trustcache.c
++++ b/bsd/kern/kern_trustcache.c
+@@ -1104,6 +1104,23 @@
+ 		}
+ #endif
+ 
++#if defined(KEBAB)
++		{
++			/* Which type each bundled module gets, and whether engineering
++			 * modules are accepted at all: the App cryptex cache is module 2. */
++			extern void kebab_early_mark(unsigned, const char *);
++			extern void kebab_early_hex(unsigned long long);
++			static unsigned tc_marks;
++			if (tc_marks < 8) {
++				tc_marks++;
++				kebab_early_mark(385, "tc module");
++				kebab_early_hex((unsigned long long)i);
++				kebab_early_hex((unsigned long long)tc_type);
++				kebab_early_hex((unsigned long long)buffer_length);
++				kebab_early_hex((unsigned long long)trust_cache_rt->allowEngineeringTC);
++			}
++		}
++#endif
+ 		if (tc_type == kTCTypeEngineering) {
+ 			if (trust_cache_rt->allowEngineeringTC == false) {
+ 				printf("skipping engineering trust cache module: %u\n", i);
+--- a/osfmk/arm64/kebab_early.c
++++ b/osfmk/arm64/kebab_early.c
+@@ -255,6 +255,7 @@
+ 	case 382:   /* block range */
+ 	case 383:   /* ufs strat fail */
+ 	case 384:   /* bio error */
++	case 385:   /* tc module */
+ 	case 352:   /* fb: newUserClient */
+ 	case 353:   /* fb: AppleCLCD start */
+ 	case 354:   /* fb: AppleCLCD started */
