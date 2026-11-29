@@ -1,0 +1,44 @@
+--- a/bsd/vfs/vfs_bio.c
++++ b/bsd/vfs/vfs_bio.c
+@@ -4182,6 +4182,31 @@
+ 	/* Record our progress. */
+ 	vfs_update_last_completion_time();
+ 
++#if defined(KEBAB)
++	{
++		/* Every block I/O completes here. A request that comes back with an
++		 * error names the errno, the residual, the block and the device vnode,
++		 * whatever layer produced it. */
++		extern void kebab_early_mark(unsigned, const char *);
++		extern void kebab_early_hex(unsigned long long);
++		extern void kebab_early_name(const char *);
++		static unsigned bio_marks;
++		if ((bp->b_flags & B_ERROR) && bio_marks < 16) {
++			char *name = (bp->b_vp != NULLVP) ? vnode_getname(bp->b_vp) : NULL;
++			bio_marks++;
++			kebab_early_mark(384, "bio error");
++			kebab_early_name(name != NULL ? name : "?");
++			kebab_early_hex((unsigned long long)bp->b_error);
++			kebab_early_hex((unsigned long long)bp->b_resid);
++			kebab_early_hex((unsigned long long)bp->b_bcount);
++			kebab_early_hex((unsigned long long)bp->b_lblkno);
++			if (name != NULL) {
++				vnode_putname(name);
++			}
++		}
++	}
++#endif
++
+ 	if (ISSET(bp->b_flags, B_DONE)) {
+ 		panic("biodone already");
+ 	}
+--- a/osfmk/arm64/kebab_early.c
++++ b/osfmk/arm64/kebab_early.c
+@@ -254,6 +254,7 @@
+ 	case 381:   /* dsc read fail */
+ 	case 382:   /* block range */
+ 	case 383:   /* ufs strat fail */
++	case 384:   /* bio error */
+ 	case 352:   /* fb: newUserClient */
+ 	case 353:   /* fb: AppleCLCD start */
+ 	case 354:   /* fb: AppleCLCD started */
