@@ -79,3 +79,26 @@ __attribute__((weak)) void boot_progress_stage(const char *stage) { (void)stage;
 
 /* KDP-over-USB lives in a patch this board does not carry yet. */
 __attribute__((weak)) _Bool kdp_serial_panic_reenter(void) { return 0; }
+
+/*
+ * Temporary, phase-1 stubs for the A650 driver's publish path: the GOP handoff
+ * lives in NvGOPPresenter (built with the reference's legacy-display archive)
+ * and the boot-log export in the reference's BootLog.c, neither of which this
+ * board builds yet. The read-only probe (pipa-gpu=1) never reaches them; the
+ * publish modes do, so replace these with the real providers before phase 3. */
+__attribute__((weak)) int boot_log_export_put(unsigned int generation, unsigned int total,
+    unsigned int offset, const void *data, unsigned int size)
+{ (void)generation; (void)total; (void)offset; (void)data; (void)size; return 0; }
+__attribute__((weak)) int native_gop_handoff_call(unsigned int op, void *task,
+    const void *in, unsigned long inSize, void *out, unsigned long outSize)
+{ (void)op; (void)task; (void)in; (void)inSize; (void)out; (void)outSize; return 0xE00002C7; }
+
+/* Phase-1 temporary: the rest of the A650 publish/submit path's providers. The GOP
+ * presenter would supply the scanout memory, the board probe the DCVS table, and the
+ * kernel patch the pmap walk; the read-only probe touches none of them. */
+struct IOMemoryDescriptor;
+__attribute__((weak)) struct IOMemoryDescriptor *native_gop_handoff_memory(void) { return 0; }
+__attribute__((weak)) volatile unsigned int native_gpu_dcvs[15];
+__attribute__((weak)) unsigned int native_pmap_user_mappings(unsigned int page, void **pmap,
+    unsigned long long *va, char *name)
+{ (void)page; (void)pmap; (void)va; (void)name; return 0; }

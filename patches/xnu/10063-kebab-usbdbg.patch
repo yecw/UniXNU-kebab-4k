@@ -1,0 +1,25 @@
+--- a/osfmk/arm64/kebab_early.c
++++ b/osfmk/arm64/kebab_early.c
+@@ -482,6 +482,22 @@
+ 		kebab_early_rawputc(text[i]);
+ 	}
+ 	kebab_early_rawputc('\n');
++	kebab_putc_budget = keep;
++}
++
++/* The reference's board probes and progress layer write to a USB debug channel by
++ * this name (refs/alioth/package/GpuProbe.cpp); here it is the same early console
++ * every other probe uses. */
++void qcom_usb_debug_write(const char *text, unsigned long length);
++void
++qcom_usb_debug_write(const char *text, unsigned long length)
++{
++	unsigned keep = kebab_putc_budget;
++
++	kebab_putc_budget = 4096;
++	for (unsigned long i = 0; i < length && text != NULL && text[i] != '\0'; i++) {
++		kebab_early_rawputc(text[i]);
++	}
+ 	kebab_putc_budget = keep;
+ }
+ #endif /* KEBAB */

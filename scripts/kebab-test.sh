@@ -67,6 +67,19 @@ echo "=== patch series ==="
 "$UNIXNU"/../UniXNU-kebab-stevedang/scripts/check-patch-series.py 2>/dev/null |
 	tail -1 || python3 "$ROOT/scripts/check-patch-series.py" | tail -1
 
+# The kernel step reuses the generated config and tree unless they are refreshed, so a
+# defconfig change (CONFIG_XNU_NATIVE_ADRENO, archive paths) would silently not apply.
+# refs/alioth/scripts/archive/build-bt1-round.sh:70-78 runs defconfig and tree first for
+# exactly this reason.
+if [ "${PAYLOAD_ONLY:-0}" -eq 0 ]; then
+	if ! ( cd "$UNIXNU" && ./unixnu defconfig kebab_defconfig -D "$ROOT" > "$OUT/defconfig.log" 2>&1 ); then
+		tail -5 "$OUT/defconfig.log" >&2; echo "defconfig failed" >&2; exit 1
+	fi
+	if ! ( cd "$UNIXNU" && ./unixnu tree -D "$ROOT" > "$OUT/tree.log" 2>&1 ); then
+		tail -5 "$OUT/tree.log" >&2; echo "tree failed" >&2; exit 1
+	fi
+fi
+
 echo "=== kernel ==="
 # Run in a file so a failed build stops the script: piping into tail would mask
 # the exit status and ship the previous kernel under a new name.

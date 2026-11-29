@@ -1,0 +1,60 @@
+--- a/osfmk/arm64/kebab_early.c
++++ b/osfmk/arm64/kebab_early.c
+@@ -371,6 +371,24 @@
+ 	kebab_early_hex((uint64_t)ticks);
+ 	kebab_early_hex((uint64_t)keep_stage);
+ 	kebab_early_hex(execs);
++
++	{
++		/* The board GPU probe fills this table but nothing in this port reads it;
++		 * print it here, from the heartbeat thread, while removing the boot
++		 * argument keeps the probe inert. */
++		extern char native_gpu_rows[32][256];
++		extern void kebab_early_row(const char *);
++		static unsigned rows_printed;
++		if (!rows_printed && native_gpu_rows[0][0] != '\0') {
++			rows_printed = 1;
++			kebab_early_mark(406, "gpu rows");
++			for (unsigned i = 0; i < 32; i++) {
++				if (native_gpu_rows[i][0] != '\0') {
++					kebab_early_row(native_gpu_rows[i]);
++				}
++			}
++		}
++	}
+ }
+ 
+ void
+@@ -447,4 +465,22 @@
+ 		kebab_early_rawputc(name[i]);
+ 	}
+ }
++
++/*
++ * A whole line from a board probe (the GPU probe fills native_gpu_rows). The
++ * probe runs in a context where printing would be unsafe, so the heartbeat
++ * thread is what calls this once the rows exist.
++ */
++void
++kebab_early_row(const char *text)
++{
++	unsigned keep = kebab_putc_budget;
++
++	kebab_putc_budget = 250;
++	for (int i = 0; i < 250 && text != NULL && text[i] != '\0'; i++) {
++		kebab_early_rawputc(text[i]);
++	}
++	kebab_early_rawputc('\n');
++	kebab_putc_budget = keep;
++}
+ #endif /* KEBAB */
+--- a/osfmk/arm64/kebab_early.c
++++ b/osfmk/arm64/kebab_early.c
+@@ -272,6 +272,7 @@
+ 	case 402:   /* fb: swapwait sum */
+ 	case 403:   /* surf: sel */
+ 	case 404:   /* surf: create */
++	case 406:   /* gpu rows */
+ 	case 214:   /* ufs: OS window */
+ 	case 218:   /* ufs: final window */
+ 	case 219:   /* ufs: window head */
