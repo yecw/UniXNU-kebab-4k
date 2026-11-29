@@ -191,6 +191,8 @@ kernel_args = [
   # and the bypass suppresses the platform-binary decision (every cs blob was
   # classified platform=0, which is what makes launchd refuse SystemOS binaries).
   "rootrw=0",
+  "data-persist=2",
+  "ufsrw=1",
   # "keepsyms=1",   (console flood)
   "cpus=1",
   # Ask kernel_bootstrap/kernel_bootstrap_thread to print every phase on the

@@ -15,7 +15,7 @@ new file mode 100644
 index 0000000..1d66736
 --- /dev/null
 +++ b/bsd/dev/kebab_ufs.c
-@@ -0,0 +1,884 @@
+@@ -0,0 +1,1050 @@
 +/*
 + * KEBAB internal UFS root device (read-only).
 + *
@@ -241,6 +241,172 @@ index 0000000..1d66736
 +{
 +	static const uint8_t cdb[10] = { 0x35 };        /* SYNCHRONIZE CACHE(10), whole LUN */
 +	return ufs_scsi(cdb, sizeof(cdb), 0, false);
++}
++
++/*
++ * Persistent Data store (reference: sheng's data-persist=2). RamBlock keeps the
++ * pages a boot changed in a store window; the window lives at the end of the
++ * userdata partition, below a tail reserve, so it cannot move the root image.
++ * RamBlock opens the window before the Data volume is mounted and asks for the
++ * store mode from the boot arguments; without data-persist the disk stays
++ * volatile exactly as before.
++ */
++#define KEBAB_STORE_BLOCK    4096u
++#define KEBAB_STORE_RESERVE  (64ull << 20)      /* backup GPT and tail slack */
++
++/* Defined further down with the other command helpers. */
++static int ufs_read_blocks(uint64_t lba, uint32_t count);
++static int ufs_write_blocks(uint64_t lba, uint32_t count);
++
++static boolean_t kebab_store_ready = FALSE;
++static uint64_t  kebab_store_first = 0;         /* first device block of the window */
++static uint64_t  kebab_store_blocks = 0;
++
++int
++native_ufs_store_mode(void)
++{
++	uint64_t value = 0;
++
++	if (!PE_parse_boot_argn("data-persist", &value, sizeof(value))) {
++		return 0;
++	}
++	return (value == 1 || value == 2) ? (int)value : 0;
++}
++
++/* Diagnostic only: the store window must not sit on either GPT header. */
++int
++native_ufs_store_gpt_check(void)
++{
++	uint8_t *b = (uint8_t *)(su.dma + DMA_BOUNCE);
++
++	if (!su.ready || su.nblocks < 4) {
++		return 0;
++	}
++	if (ufs_read_blocks(su.first_block + 1, 1) != 0 || memcmp(b, "EFI PART", 8) != 0) {
++		return 0;
++	}
++	return 1;
++}
++
++int
++native_ufs_store_open(unsigned long long blocks, unsigned long long *first, const char **why)
++{
++	uint64_t total, bytes, used, begin;
++
++	lck_mtx_lock(&kebab_ufs_lock);
++	if (!su.ready) {
++		lck_mtx_unlock(&kebab_ufs_lock);
++		*why = "ufs not ready";
++		return -1;
++	}
++	if (!su.writable) {
++		lck_mtx_unlock(&kebab_ufs_lock);
++		*why = "userdata is read-only (boot-arg ufsrw=1 needed)";
++		return -1;
++	}
++	if (blocks == 0) {
++		lck_mtx_unlock(&kebab_ufs_lock);
++		*why = "empty store";
++		return -1;
++	}
++	total = su.nblocks * UFS_BLOCK;
++	bytes = blocks * KEBAB_STORE_BLOCK;
++	used = su.window_off + su.window_bytes;
++	if (su.systemos_off + su.systemos_bytes > used) {
++		used = su.systemos_off + su.systemos_bytes;
++	}
++	if (su.vroot_os_off + su.vroot_os_bytes > used) {
++		used = su.vroot_os_off + su.vroot_os_bytes;
++	}
++	if (su.vroot_systemos_off + su.vroot_systemos_bytes > used) {
++		used = su.vroot_systemos_off + su.vroot_systemos_bytes;
++	}
++	if (total <= KEBAB_STORE_RESERVE + bytes) {
++		lck_mtx_unlock(&kebab_ufs_lock);
++		*why = "partition too small for the store";
++		return -1;
++	}
++	begin = (total - KEBAB_STORE_RESERVE - bytes) & ~((uint64_t)UFS_BLOCK - 1);
++	if (begin <= used) {
++		lck_mtx_unlock(&kebab_ufs_lock);
++		*why = "store would overlap the root image";
++		return -1;
++	}
++	kebab_store_first = su.first_block + begin / UFS_BLOCK;
++	kebab_store_blocks = blocks;
++	kebab_store_ready = TRUE;
++	*first = kebab_store_first;
++	*why = "";
++	lck_mtx_unlock(&kebab_ufs_lock);
++	return 0;
++}
++
++int
++native_ufs_store_read(unsigned long long block, unsigned int count, void *dst)
++{
++	uint8_t *out = (uint8_t *)dst;
++	int error = 0;
++
++	if (!kebab_store_ready || count == 0 || block >= kebab_store_blocks ||
++	    count > kebab_store_blocks - block) {
++		return -1;
++	}
++	lck_mtx_lock(&kebab_ufs_lock);
++	for (uint32_t done = 0; done < count && !error; ) {
++		uint32_t n = MIN(count - done, BOUNCE_SIZE / UFS_BLOCK);
++
++		error = ufs_read_blocks(kebab_store_first + block + done, n);
++		if (!error) {
++			memcpy(out + (uint64_t)done * KEBAB_STORE_BLOCK,
++			    (const char *)(su.dma + DMA_BOUNCE), (size_t)n * UFS_BLOCK);
++		}
++		done += n;
++	}
++	lck_mtx_unlock(&kebab_ufs_lock);
++	return error ? -1 : 0;
++}
++
++int
++native_ufs_store_write(unsigned long long block, unsigned int count, const void *src)
++{
++	const uint8_t *in = (const uint8_t *)src;
++	int error = 0;
++
++	if (!kebab_store_ready || count == 0 || block >= kebab_store_blocks ||
++	    count > kebab_store_blocks - block) {
++		return -1;
++	}
++	lck_mtx_lock(&kebab_ufs_lock);
++	for (uint32_t done = 0; done < count && !error; ) {
++		uint32_t n = MIN(count - done, BOUNCE_SIZE / UFS_BLOCK);
++
++		memcpy((void *)(su.dma + DMA_BOUNCE), in + (uint64_t)done * KEBAB_STORE_BLOCK,
++		    (size_t)n * UFS_BLOCK);
++		error = ufs_write_blocks(kebab_store_first + block + done, n);
++		done += n;
++	}
++	lck_mtx_unlock(&kebab_ufs_lock);
++	return error ? -1 : 0;
++}
++
++int
++native_ufs_store_write_cached(unsigned long long block, unsigned int count, const void *src)
++{
++	return native_ufs_store_write(block, count, src);
++}
++
++int
++native_ufs_store_sync(void)
++{
++	int error;
++
++	if (!kebab_store_ready) {
++		return -1;
++	}
++	lck_mtx_lock(&kebab_ufs_lock);
++	error = ufs_sync_cache();
++	lck_mtx_unlock(&kebab_ufs_lock);
++	return error ? -1 : 0;
 +}
 +
 +/*
