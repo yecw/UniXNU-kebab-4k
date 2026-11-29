@@ -1,0 +1,20 @@
+--- a/iokit/Kernel/arm/KebabFramebuffer.cpp
++++ b/iokit/Kernel/arm/KebabFramebuffer.cpp
+@@ -1331,9 +1331,15 @@
+ 		 * kebabfb_sel88=1 is the one exception, while we find out whether the
+ 		 * original framework treats selector 88 as a hard requirement. */
+ 		{
+-			uint32_t probe = 0;
++			/* backboardd's first framebuffer call is selector 88 with one scalar
++			 * input and no outputs (356 trace). The reference port could not
++			 * recover its meaning and answered Unsupported; answering success with
++			 * no outputs invents nothing and stops the framework from treating the
++			 * framebuffer as absent at the very first call. kebabfb_sel88=0 puts
++			 * the old refusal back for a single-variable comparison. */
++			uint32_t refuse = 0;
+ 			if (selector == 88 &&
+-			    PE_parse_boot_argn("kebabfb_sel88", &probe, sizeof(probe)) && probe != 0) {
++			    !(PE_parse_boot_argn("kebabfb_sel88", &refuse, sizeof(refuse)) && refuse == 0)) {
+ 				out[0] = 0;
+ 				outCount = args->scalarOutputCount > 0 ? 1 : 0;
+ 				ret = kIOReturnSuccess;
