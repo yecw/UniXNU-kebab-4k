@@ -18,6 +18,12 @@ IPSW=${IPSW:-$ROOT/../ipsw/iPad_Pro_HFR_17.7.11_21H461_Restore.ipsw}
 UEFI=${UEFI:-$ROOT/../Mu-Silicium}
 EDK2=${EDK2:-$UEFI/Mu_Basecore}
 WORK=${WORK:-$ROOT/../kebabwork}
+# A650 GPU sources: the driver recipe (scripts/build-adreno650.py) takes them from
+# this repository instead of the base catalog, which has no Adreno650 component.
+export ADRENO650_DRIVER="$ROOT/drivers/Adreno650"
+export ADRENO650_KITS="$ROOT/kits"
+export ADRENO650_PACKAGE="$ROOT/package"
+
 # Two unmodified modules: the static cache (2478) and the SystemOS cryptex cache
 # (76). DarwinBoot and the kernel expect each module to be byte-identical to the
 # IPSW with entries in ascending hash order; an ad-hoc merged single module was

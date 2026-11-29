@@ -28,7 +28,12 @@ CONFIG_XNU_NATIVE_AES=y
 CONFIG_XNU_NATIVE_VIRTIO_BLOCK=n
 CONFIG_XNU_NATIVE_RAM_BLOCK=y
 CONFIG_XNU_NATIVE_LEGACY_DISPLAY=n
-CONFIG_XNU_NATIVE_ADRENO=n
+# A650 GPU driver from drivers/Adreno650; build-adreno650.py produces the
+# archive build-xnu-4k-baseline.sh force-loads (- the A740 name is fixed there,
+# see refs/alioth/scripts/build-adreno650.py). Bring-up phase 1 keeps the
+# driver inert behind pipa-gpu=<mode>.
+CONFIG_XNU_NATIVE_ADRENO=y
+CONFIG_XNU_NATIVE_ADRENO_ARCHIVE="{tree}/build/adreno740/libAdreno740.a"
 CONFIG_XNU_TRUST_CACHE_RUNTIME=y
 CONFIG_XNU_VERIFIED_ROOT_PROBE=n
 # Boot progress: the kernel log goes to the stock ramoops zone (0xB0000000)

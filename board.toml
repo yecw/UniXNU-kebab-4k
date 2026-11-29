@@ -15,7 +15,10 @@ kit = "kebab"        # device package/ appears as kits/kebab
 [components]
 # VerifiedRoot supplies kits/VerifiedRoot (the owner-verified-root C provider and the
 # manifest/key tooling) for the storage driver's window authentication.
-include = ["ArmDTPlatform", "ArmCpu", "XnuPrelink", "DarwinBoot", "VerifiedRoot", "SoftwareAES", "RamBlock", "GopFramebuffer"]
+# The three embedded kits build-adreno650.py compiles against. The A650 driver
+# and Metal plugin are not catalog components in this baseline, so the recipe
+# takes their sources from this repository through ADRENO650_* (kebab-test.sh).
+include = ["ArmDTPlatform", "ArmCpu", "XnuPrelink", "DarwinBoot", "VerifiedRoot", "SoftwareAES", "RamBlock", "GopFramebuffer", "ArmSmmu4K", "AdrenoPM4", "AdrenoFirmware"]
 
 # Donor IPSW: the kernel is built from Apple's XNU source and prelinked against
 # this kernelcache, so the donor only has to match the XNU version and prelink
@@ -77,6 +80,9 @@ archives = [
   "component:SoftwareAES",
   "build-software-aes-bindings.py",
   "component:RamBlock",
+  # A650 KMD: compiles drivers/Adreno650 + the three kits into
+  # build/adreno740/libAdreno740.a, the archive CONFIG_XNU_NATIVE_ADRENO links.
+  "build-adreno650.py",
 ]
 
 # Values below match the donor kernelcache pinned above; re-check them if the
@@ -210,6 +216,7 @@ kernel_args = [
   # never returns on this port, so 10063-kebab-image4-ignition.patch answers
   # ENOENT for that one MIB while this argument is present (bring-up only).
   "kebab_skip_ignition_blob=1",
+  "pipa-gpu=1",   # Phase 1: read GPU clocks/SMMU/GPU/IO only
   # libIgnition (dyld) reads this from the boot args: level 5 (the default) takes
   # the strict boot-cryptex path and looks for preboot/Cryptexes/OS; the
   # reference rk20port uses level 1, which looks for the shared cache in the
