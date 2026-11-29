@@ -1,6 +1,6 @@
 --- a/bsd/vfs/vfs_cluster.c
 +++ b/bsd/vfs/vfs_cluster.c
-@@ -724,6 +724,36 @@
+@@ -724,6 +724,44 @@
  	int upl_abort_code = 0;
  	int page_in  = 0;
  	int page_out = 0;
@@ -29,6 +29,14 @@
 +				kebab_early_name(name != NULL ? name : "?");
 +				if (name != NULL) {
 +					vnode_putname(name);
++				}
++				/* Which mount? The Data volume and the SystemOS union take
++				 * different storage paths. */
++				{
++					mount_t mp = (vp != NULLVP) ? vnode_mount(vp) : NULL;
++					struct vfsstatfs *sf = (mp != NULL) ? vfs_statfs(mp) : NULL;
++					kebab_early_name(" @");
++					kebab_early_name(sf != NULL ? sf->f_mntonname : "?");
 +				}
 +			}
 +		}
