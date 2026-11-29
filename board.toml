@@ -216,7 +216,7 @@ kernel_args = [
   # never returns on this port, so 10063-kebab-image4-ignition.patch answers
   # ENOENT for that one MIB while this argument is present (bring-up only).
   "kebab_skip_ignition_blob=1",
-  "pipa-gpu=9",   # Phase 5: ring 0, CP init and the first CP_MEM_WRITE marker
+  "pipa-gpu=10",  # Phase 6: zap through PAS 13, secure mode off, GPU IRQ
   # libIgnition (dyld) reads this from the boot args: level 5 (the default) takes
   # the strict boot-cryptex path and looks for preboot/Cryptexes/OS; the
   # reference rk20port uses level 1, which looks for the shared cache in the
