@@ -1,6 +1,6 @@
 --- a/bsd/vfs/vfs_bio.c
 +++ b/bsd/vfs/vfs_bio.c
-@@ -4182,6 +4182,31 @@
+@@ -4182,6 +4182,34 @@
  	/* Record our progress. */
  	vfs_update_last_completion_time();
  
@@ -22,6 +22,9 @@
 +			kebab_early_hex((unsigned long long)bp->b_resid);
 +			kebab_early_hex((unsigned long long)bp->b_bcount);
 +			kebab_early_hex((unsigned long long)bp->b_lblkno);
++			/* The device number names which disk: the Data ramdisk, the OS
++			 * window or the SystemOS window. */
++			kebab_early_hex((unsigned long long)bp->b_dev);
 +			if (name != NULL) {
 +				vnode_putname(name);
 +			}
