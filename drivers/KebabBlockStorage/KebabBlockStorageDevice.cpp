@@ -646,8 +646,27 @@ KebabBlockStorageDevice::verifiedTransfer(IOMemoryDescriptor *buffer, UInt64 off
 			UInt64 remaining = fView.image_bytes - position;
 			size_t bytes = (size_t)((remaining < align) ? remaining : align);
 
-			if (vr_verify_block(&fView, index, fSnapshot + at, bytes, &vr_xnu_crypto) != VR_OK) {
-				return EIO;
+			{
+				int vr = vr_verify_block(&fView, index, fSnapshot + at, bytes,
+				    &vr_xnu_crypto);
+				if (vr != VR_OK) {
+					/* Which block fails, and is it inside the signed range? A block
+					 * index at or past block_count means the manifest does not cover
+					 * this part of the image; anything else is a hash mismatch. */
+					extern void kebab_early_mark(unsigned, const char *);
+					extern void kebab_early_hex(unsigned long long);
+					static unsigned vr_marks;
+					if (vr_marks < 12) {
+						vr_marks++;
+						kebab_early_mark(379, "vr: verify block");
+						kebab_early_hex((unsigned long long)index);
+						kebab_early_hex((unsigned long long)fView.block_count);
+						kebab_early_hex((unsigned long long)fView.image_bytes);
+						kebab_early_hex((unsigned long long)position);
+						kebab_early_hex((unsigned long long)(unsigned)vr);
+					}
+					return EIO;
+				}
 			}
 		}
 		from = (span > offset) ? span : offset;
