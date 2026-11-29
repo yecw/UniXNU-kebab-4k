@@ -1,0 +1,10 @@
+--- a/osfmk/arm64/kebab_early.c
++++ b/osfmk/arm64/kebab_early.c
+@@ -250,6 +250,7 @@
+ 	case 377:   /* fault: mem err */
+ 	case 378:   /* cluster io error */
+ 	case 379:   /* vr: verify block */
++	case 380:   /* block io fail */
+ 	case 352:   /* fb: newUserClient */
+ 	case 353:   /* fb: AppleCLCD start */
+ 	case 354:   /* fb: AppleCLCD started */

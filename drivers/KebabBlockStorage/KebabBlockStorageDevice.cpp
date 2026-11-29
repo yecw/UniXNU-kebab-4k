@@ -219,7 +219,24 @@ KebabBlockStorageDevice::doAsyncReadWrite(IOMemoryDescriptor *buffer, UInt64 blo
 	if ((buffer->getDirection() & kIODirectionOut) != 0) {
 		return kIOReturnNotWritable;
 	}
-	error = transfer(buffer, offset, length);
+	{
+		/* Which layer fails a read, and with which errno? Every non-EINVAL error
+		 * becomes kIOReturnIOError here (EIO above), so the raw value is what
+		 * tells the driver's read from the verified path's refusal. */
+		extern void kebab_early_mark(unsigned, const char *);
+		extern void kebab_early_hex(unsigned long long);
+		static unsigned block_marks;
+		error = transfer(buffer, offset, length);
+		if (error != 0 && block_marks < 12) {
+			block_marks++;
+			kebab_early_mark(380, "block io fail");
+			kebab_early_hex((unsigned long long)(unsigned)error);
+			kebab_early_hex((unsigned long long)offset);
+			kebab_early_hex((unsigned long long)length);
+			kebab_early_hex((unsigned long long)(fSystemOs ? 1 : 0));
+			kebab_early_hex((unsigned long long)(fVerified ? 1 : 0));
+		}
+	}
 	if (error != 0) {
 		return (error == EINVAL) ? kIOReturnBadArgument : kIOReturnIOError;
 	}
