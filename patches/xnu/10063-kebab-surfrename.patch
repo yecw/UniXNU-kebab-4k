@@ -1,0 +1,170 @@
+--- a/iokit/Kernel/arm/KebabSurface.cpp
++++ b/iokit/Kernel/arm/KebabSurface.cpp
+@@ -453,14 +453,14 @@
+ 		return false;
+ 	}
+ 	setName("IOCoreSurfaceRoot");
+-	setProperty(kIOUserClientClassKey, "IOSurfaceRootUserClient");
++	setProperty(kIOUserClientClassKey, "KebabSurfaceRootUserClient");
+ 	registerService();
+ 	IOLog("KEBAB SURF: IOCoreSurfaceRoot registered\n");
+ 	return true;
+ }
+ 
+-class IOSurfaceRootUserClient : public IOUserClient {
+-	OSDeclareDefaultStructors(IOSurfaceRootUserClient);
++class KebabSurfaceRootUserClient : public IOUserClient {
++	OSDeclareDefaultStructors(KebabSurfaceRootUserClient);
+ 
+ 	task_t   fTask;
+ 	IOLock  *fLock;
+@@ -489,7 +489,7 @@
+ 	IOReturn trapRelease(void *id, void *, void *, void *, void *, void *);
+ };
+ 
+-OSDefineMetaClassAndStructors(IOSurfaceRootUserClient, IOUserClient);
++OSDefineMetaClassAndStructors(KebabSurfaceRootUserClient, IOUserClient);
+ 
+ static uint64_t kebab_surf_logged;      /* selectors / traps already logged (< 64) */
+ 
+@@ -507,7 +507,7 @@
+ }
+ 
+ bool
+-IOSurfaceRootUserClient::initWithTask(task_t owningTask, void *securityID, UInt32 type)
++KebabSurfaceRootUserClient::initWithTask(task_t owningTask, void *securityID, UInt32 type)
+ {
+ 	if (!IOUserClient::initWithTask(owningTask, securityID, type)) {
+ 		return false;
+@@ -521,7 +521,7 @@
+ }
+ 
+ void
+-IOSurfaceRootUserClient::free()
++KebabSurfaceRootUserClient::free()
+ {
+ 	closeConnection();
+ 	OSSafeReleaseNULL(fRefs);
+@@ -537,7 +537,7 @@
+ }
+ 
+ void
+-IOSurfaceRootUserClient::closeConnection()
++KebabSurfaceRootUserClient::closeConnection()
+ {
+ 	if (fCallLock == NULL) {
+ 		return;
+@@ -552,7 +552,7 @@
+ }
+ 
+ IOReturn
+-IOSurfaceRootUserClient::clientClose(void)
++KebabSurfaceRootUserClient::clientClose(void)
+ {
+ 	closeConnection();
+ 	terminate();
+@@ -561,7 +561,7 @@
+ 
+ /* Lock held. */
+ KebabSurfaceRef *
+-IOSurfaceRootUserClient::findRef(uint32_t id, unsigned int *index)
++KebabSurfaceRootUserClient::findRef(uint32_t id, unsigned int *index)
+ {
+ 	for (unsigned int i = 0; i < fRefs->getCount(); i++) {
+ 		KebabSurfaceRef *ref = (KebabSurfaceRef *)fRefs->getObject(i);
+@@ -580,7 +580,7 @@
+  * task the first time. Takes over the caller's user count on s.
+  */
+ IOReturn
+-IOSurfaceRootUserClient::addRef(KebabSurface *s, KebabSurfaceRef **refOut, bool *existing)
++KebabSurfaceRootUserClient::addRef(KebabSurface *s, KebabSurfaceRef **refOut, bool *existing)
+ {
+ 	*existing = false;
+ 	IOLockLock(fLock);
+@@ -974,7 +974,7 @@
+ 
+ /* Map s for this client and answer with its lock result. Takes s's user count. */
+ IOReturn
+-IOSurfaceRootUserClient::returnSurface(KebabSurface *s, IOExternalMethodArguments *args)
++KebabSurfaceRootUserClient::returnSurface(KebabSurface *s, IOExternalMethodArguments *args)
+ {
+ 	KebabSurfaceRef *ref = NULL;
+ 	bool existing = false;
+@@ -1001,7 +1001,7 @@
+ }
+ 
+ IOReturn
+-IOSurfaceRootUserClient::create(IOExternalMethodArguments *args)
++KebabSurfaceRootUserClient::create(IOExternalMethodArguments *args)
+ {
+ 	const char *buf = (const char *)args->structureInput;
+ 	uint32_t len = args->structureInputSize;
+@@ -1096,7 +1096,7 @@
+ }
+ 
+ IOReturn
+-IOSurfaceRootUserClient::externalMethod(uint32_t selector, IOExternalMethodArguments *args,
++KebabSurfaceRootUserClient::externalMethod(uint32_t selector, IOExternalMethodArguments *args,
+     __unused IOExternalMethodDispatch *dispatch, __unused OSObject *target,
+     __unused void *reference)
+ {
+@@ -1404,7 +1404,7 @@
+ }
+ 
+ IOReturn
+-IOSurfaceRootUserClient::trapUseCount(__unused void *id, __unused void *category,
++KebabSurfaceRootUserClient::trapUseCount(__unused void *id, __unused void *category,
+     void *, void *, void *, void *)
+ {
+ 	KebabUserClientCall call(fCallLock);
+@@ -1444,7 +1444,7 @@
+ }
+ 
+ IOReturn
+-IOSurfaceRootUserClient::trapLock(void *id, __unused void *options, void *seedOut,
++KebabSurfaceRootUserClient::trapLock(void *id, __unused void *options, void *seedOut,
+     void *, void *, void *)
+ {
+ 	KebabUserClientCall call(fCallLock);
+@@ -1461,7 +1461,7 @@
+ }
+ 
+ IOReturn
+-IOSurfaceRootUserClient::trapUnlock(void *id, void *options, void *seedOut,
++KebabSurfaceRootUserClient::trapUnlock(void *id, void *options, void *seedOut,
+     void *, void *, void *)
+ {
+ 	KebabUserClientCall call(fCallLock);
+@@ -1479,7 +1479,7 @@
+ }
+ 
+ IOReturn
+-IOSurfaceRootUserClient::trapRelease(void *id, void *, void *, void *, void *, void *)
++KebabSurfaceRootUserClient::trapRelease(void *id, void *, void *, void *, void *, void *)
+ {
+ 	KebabUserClientCall call(fCallLock);
+ 	if (fClosed || isInactive()) {
+@@ -1496,16 +1496,16 @@
+ }
+ 
+ static IOExternalTrap kebab_surface_traps[] = {
+-	[kKebabSurfaceTrapIncrementUse]  = { NULL, (IOTrap) & IOSurfaceRootUserClient::trapUseCount },
+-	[kKebabSurfaceTrapDecrementUse]  = { NULL, (IOTrap) & IOSurfaceRootUserClient::trapUseCount },
+-	[kKebabSurfaceTrapLock]          = { NULL, (IOTrap) & IOSurfaceRootUserClient::trapLock },
+-	[kKebabSurfaceTrapUnlock]        = { NULL, (IOTrap) & IOSurfaceRootUserClient::trapUnlock },
+-	[kKebabSurfaceTrapRelease]       = { NULL, (IOTrap) & IOSurfaceRootUserClient::trapRelease },
+-	[kKebabSurfaceTrapReleaseFailed] = { NULL, (IOTrap) & IOSurfaceRootUserClient::trapRelease },
++	[kKebabSurfaceTrapIncrementUse]  = { NULL, (IOTrap) & KebabSurfaceRootUserClient::trapUseCount },
++	[kKebabSurfaceTrapDecrementUse]  = { NULL, (IOTrap) & KebabSurfaceRootUserClient::trapUseCount },
++	[kKebabSurfaceTrapLock]          = { NULL, (IOTrap) & KebabSurfaceRootUserClient::trapLock },
++	[kKebabSurfaceTrapUnlock]        = { NULL, (IOTrap) & KebabSurfaceRootUserClient::trapUnlock },
++	[kKebabSurfaceTrapRelease]       = { NULL, (IOTrap) & KebabSurfaceRootUserClient::trapRelease },
++	[kKebabSurfaceTrapReleaseFailed] = { NULL, (IOTrap) & KebabSurfaceRootUserClient::trapRelease },
+ };
+ 
+ IOExternalTrap *
+-IOSurfaceRootUserClient::getTargetAndTrapForIndex(IOService **targetP, UInt32 index)
++KebabSurfaceRootUserClient::getTargetAndTrapForIndex(IOService **targetP, UInt32 index)
+ {
+ 	if (index >= sizeof(kebab_surface_traps) / sizeof(kebab_surface_traps[0])) {
+ 		kebab_surf_log_once("trap", index);

@@ -101,8 +101,13 @@ roots = [
   "com.apple.filesystems.apfs",
   "com.apple.iokit.IOCryptoAcceleratorFamily",
   "com.apple.iokit.IOStorageFamily",
-  # IOMobileGraphicsFamily is not a root: it pulls in com.apple.iokit.IOSurface,
-  # whose IOSurfaceRootUserClient collides with the built-in KebabSurface class.
+  # The original IOSurface root, the service CoreAnimation's clients look up to
+  # allocate layer backings (refs/picasso/board.toml: "Original IOBSD-matched
+  # IOSurfaceRoot, required by graphics/media clients"). The built-in surface
+  # user client is renamed KebabSurfaceRootUserClient so the two no longer
+  # collide; IOMobileGraphicsFamily stays out until the display path moves to
+  # the original family.
+  "com.apple.iokit.IOSurface",
   "com.apple.kec.Libm",
   "com.apple.kec.corecrypto",
   "com.apple.security.AppleImage4",
