@@ -211,6 +211,20 @@ KebabBlockStorageDevice::doAsyncReadWrite(IOMemoryDescriptor *buffer, UInt64 blo
 		return kIOReturnSuccess;
 	}
 	if (block >= capacity / blockSize || nblks > (capacity - block * blockSize) / blockSize) {
+		/* A silent rejection here becomes EIO above, with no transfer to show
+		 * for it: log the request and the capacity it exceeded. */
+		extern void kebab_early_mark(unsigned, const char *);
+		extern void kebab_early_hex(unsigned long long);
+		static unsigned range_marks;
+		if (range_marks < 12) {
+			range_marks++;
+			kebab_early_mark(382, "block range");
+			kebab_early_hex((unsigned long long)block);
+			kebab_early_hex((unsigned long long)nblks);
+			kebab_early_hex((unsigned long long)capacity);
+			kebab_early_hex((unsigned long long)blockSize);
+			kebab_early_hex((unsigned long long)(fSystemOs ? 1 : 0));
+		}
 		return kIOReturnBadArgument;
 	}
 	offset = block * blockSize;
