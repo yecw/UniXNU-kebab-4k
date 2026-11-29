@@ -240,7 +240,23 @@ KebabBlockStorageDevice::doAsyncReadWrite(IOMemoryDescriptor *buffer, UInt64 blo
 		extern void kebab_early_mark(unsigned, const char *);
 		extern void kebab_early_hex(unsigned long long);
 		static unsigned block_marks;
-		error = transfer(buffer, offset, length);
+		{
+		/* The failing bio requests sit on one disk; say whether this device is
+		 * the one receiving them. */
+		extern void kebab_early_mark(unsigned, const char *);
+		extern void kebab_early_hex(unsigned long long);
+		static unsigned entry_marks;
+		if (block >= 15800 && block <= 15860 && entry_marks < 12) {
+			entry_marks++;
+			kebab_early_mark(387, "window read");
+			kebab_early_hex((unsigned long long)block);
+			kebab_early_hex((unsigned long long)nblks);
+			kebab_early_hex((unsigned long long)fSystemOs ? 1 : 0);
+			kebab_early_hex((unsigned long long)fVerified ? 1 : 0);
+			kebab_early_hex((unsigned long long)capacity);
+		}
+	}
+	error = transfer(buffer, offset, length);
 		if (error != 0 && block_marks < 12) {
 			block_marks++;
 			kebab_early_mark(380, "block io fail");

@@ -15,7 +15,7 @@ new file mode 100644
 index 0000000..1d66736
 --- /dev/null
 +++ b/bsd/dev/kebab_ufs.c
-@@ -0,0 +1,866 @@
+@@ -0,0 +1,884 @@
 +/*
 + * KEBAB internal UFS root device (read-only).
 + *
@@ -393,7 +393,25 @@ index 0000000..1d66736
 +		(uint8_t)(lba >> 24), (uint8_t)(lba >> 16), (uint8_t)(lba >> 8), (uint8_t)lba,
 +		0, (uint8_t)(count >> 8), (uint8_t)count, 0
 +	};
-+	return ufs_scsi(cdb, sizeof(cdb), count * UFS_BLOCK, false);
++	{
++		int rc = ufs_scsi(cdb, sizeof(cdb), count * UFS_BLOCK, false);
++		if (rc != 0) {
++			/* The command itself failed: log the LBA, the block count and the
++			 * error, whatever higher layer asked for it. */
++			extern void kebab_early_mark(unsigned, const char *);
++			extern void kebab_early_hex(unsigned long long);
++			static unsigned cmd_marks;
++			if (cmd_marks < 12) {
++				cmd_marks++;
++				kebab_early_mark(388, "ufs cmd fail");
++				kebab_early_hex((unsigned long long)(unsigned)rc);
++				kebab_early_hex((unsigned long long)lba);
++				kebab_early_hex((unsigned long long)count);
++				kebab_early_hex((unsigned long long)su.device_blocks);
++			}
++		}
++		return rc;
++	}
 +}
 +
 +static int
