@@ -1,6 +1,6 @@
 --- a/bsd/vfs/vfs_cluster.c
 +++ b/bsd/vfs/vfs_cluster.c
-@@ -724,6 +724,26 @@
+@@ -724,6 +724,36 @@
  	int upl_abort_code = 0;
  	int page_in  = 0;
  	int page_out = 0;
@@ -21,6 +21,16 @@
 +			kebab_early_hex((unsigned long long)(unsigned)abort_size);
 +			kebab_early_hex((unsigned long long)(vp != NULLVP ?
 +			    (unsigned long long)vnode_vid(vp) : 0));
++			{
++				/* Name the file: the volume it lives on is what decides
++				 * which storage path should have served the read. */
++				extern void kebab_early_name(const char *);
++				char *name = (vp != NULLVP) ? vnode_getname(vp) : NULL;
++				kebab_early_name(name != NULL ? name : "?");
++				if (name != NULL) {
++					vnode_putname(name);
++				}
++			}
 +		}
 +	}
 +#endif
