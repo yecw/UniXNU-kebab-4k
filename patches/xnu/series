@@ -268,3 +268,7 @@ pending/adapt-0367-after-0366.patch
 10063-kebab-fblayers.patch
 10063-kebab-fblayers-mark.patch
 10063-kebab-storemark.patch
+10063-kebab-early-heartbeat.patch
+10063-kebab-exec-total.patch
+10063-kebab-heartbeat.patch
+10063-kebab-hbmark.patch

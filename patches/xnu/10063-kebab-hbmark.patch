@@ -1,0 +1,10 @@
+--- a/osfmk/arm64/kebab_early.c
++++ b/osfmk/arm64/kebab_early.c
+@@ -264,6 +264,7 @@
+ 	case 391:   /* vroot: outcome */
+ 	case 392:   /* fb: layers */
+ 	case 396:   /* data: store */
++	case 397:   /* hb */
+ 	case 214:   /* ufs: OS window */
+ 	case 218:   /* ufs: final window */
+ 	case 219:   /* ufs: window head */

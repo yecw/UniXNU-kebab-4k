@@ -1,0 +1,44 @@
+--- a/bsd/kern/bsd_init.c
++++ b/bsd/kern/bsd_init.c
+@@ -1358,6 +1358,25 @@
+ 	__asm__ volatile("" : : "r"(apple), "r"(owner), "r"(device) : "memory");
+ }
+ #endif
++
++unsigned kebab_exec_total;
++
++void *
++kebab_heartbeat_thread(void *arg, wait_result_t wr)
++{
++	unsigned ticks = 0;
++
++	(void)arg; (void)wr;
++	for (;;) {
++		ticks++;
++		extern void kebab_early_heartbeat(unsigned, uint64_t);
++		extern unsigned kebab_exec_total;
++		assert_wait_timeout((event_t)kebab_heartbeat_thread, THREAD_UNINT, 5000, 1000 * NSEC_PER_USEC);
++		thread_block(THREAD_CONTINUE_NULL);
++		kebab_early_heartbeat(ticks, kebab_exec_total);
++	}
++	return NULL;
++}
+ 
+ void
+ bsdinit_task(void)
+@@ -1404,6 +1423,15 @@
+ #if defined(KEBAB)
+ 	{
+ 		extern void kebab_early_mark(unsigned, const char *);
++		extern void kebab_early_heartbeat(unsigned, uint64_t);
++		extern unsigned kebab_exec_total;
++		extern void *kebab_heartbeat_thread(void *, wait_result_t);
++		{
++			thread_t hb = THREAD_NULL;
++			if (kernel_thread_start(kebab_heartbeat_thread, NULL, &hb) == KERN_SUCCESS) {
++				thread_deallocate(hb);
++			}
++		}
+ 		kebab_early_mark(251, "bsdinit_task: exec launchd now");
+ 	}
+ #endif

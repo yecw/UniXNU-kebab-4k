@@ -1,0 +1,44 @@
+--- a/osfmk/arm64/kebab_early.c
++++ b/osfmk/arm64/kebab_early.c
+@@ -280,6 +280,8 @@
+ 	}
+ }
+ 
++unsigned kebab_early_stage;             /* last stage a mark was emitted for */
++
+ void
+ kebab_early_mark(unsigned int stage, const char *label)
+ {
+@@ -295,6 +297,7 @@
+ 		return;
+ 	}
+ 	kebab_mark_suppressed = false;
++	kebab_early_stage = stage;
+ 	kebab_hex_budget = 8;   /* a kept mark may print a few values, not a flood */
+ 		kebab_putc_budget = 200; /* cap a runaway print loop */
+ 	char number[4];
+@@ -345,6 +348,24 @@
+ 	kebab_early_rawputc('\n');
+ }
+ 
++/*
++ * Heartbeat: a boot that stops silently leaves no clue where it stopped (the
++ * console dies with the USB link on a reset). Every few seconds name the last
++ * stage that was reached, so the tail of the log says how far the boot got.
++ */
++void
++kebab_early_heartbeat(unsigned ticks, uint64_t execs)
++{
++	unsigned keep_stage = kebab_early_stage;
++
++	kebab_early_stage = 0;
++	kebab_early_mark(397, "hb");
++	kebab_early_stage = keep_stage;
++	kebab_early_hex((uint64_t)ticks);
++	kebab_early_hex((uint64_t)keep_stage);
++	kebab_early_hex(execs);
++}
++
+ void
+ kebab_early_relocate(uint64_t base)
+ {
