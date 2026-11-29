@@ -1,0 +1,39 @@
+--- a/bsd/vfs/vfs_cluster.c
++++ b/bsd/vfs/vfs_cluster.c
+@@ -724,6 +724,26 @@
+ 	int upl_abort_code = 0;
+ 	int page_in  = 0;
+ 	int page_out = 0;
++
++#if defined(KEBAB)
++	{
++		/* The first read error is what marks the cache pages in error (377);
++		 * this is where it arrives. Log the errno, the flags and the file. */
++		extern void kebab_early_mark(unsigned, const char *);
++		extern void kebab_early_hex(unsigned long long);
++		static unsigned ioerr_marks;
++		if (error != 0 && ioerr_marks < 12) {
++			ioerr_marks++;
++			kebab_early_mark(378, "cluster io error");
++			kebab_early_hex((unsigned long long)(unsigned)error);
++			kebab_early_hex((unsigned long long)(unsigned)io_flags);
++			kebab_early_hex((unsigned long long)(unsigned)upl_offset);
++			kebab_early_hex((unsigned long long)(unsigned)abort_size);
++			kebab_early_hex((unsigned long long)(vp != NULLVP ?
++			    (unsigned long long)vnode_vid(vp) : 0));
++		}
++	}
++#endif
+ 
+ 	if ((io_flags & (B_PHYS | B_CACHE)) == (B_PHYS | B_CACHE)) {
+ 		/*
+--- a/osfmk/arm64/kebab_early.c
++++ b/osfmk/arm64/kebab_early.c
+@@ -248,6 +248,7 @@
+ 	case 375:   /* fault: prot */
+ 	case 376:   /* vnode read */
+ 	case 377:   /* fault: mem err */
++	case 378:   /* cluster io error */
+ 	case 352:   /* fb: newUserClient */
+ 	case 353:   /* fb: AppleCLCD start */
+ 	case 354:   /* fb: AppleCLCD started */
