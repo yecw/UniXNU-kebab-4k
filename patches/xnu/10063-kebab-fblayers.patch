@@ -1,0 +1,40 @@
+--- a/iokit/Kernel/arm/KebabFramebuffer.cpp
++++ b/iokit/Kernel/arm/KebabFramebuffer.cpp
+@@ -671,7 +671,37 @@
+ 
+ 		if (!(mask & (1u << layer)) || (mask_null & (1u << layer)) || id == 0) {
+ 			continue;
++		}
++#if defined(KEBAB)
++		{
++			/* What the compositor actually offers this frame: the masks, how many
++			 * layers carry a surface, and the first one's id and geometry. A null
++			 * every frame means CoreAnimation has no content to hand over. */
++			extern void kebab_early_mark(unsigned, const char *);
++			extern void kebab_early_hex(unsigned long long);
++			static unsigned layer_marks;
++			if (layer_marks < 8) {
++				uint32_t valid = 0;
++				for (uint32_t k = 0; k < KEBAB_FB_LAYERS; k++) {
++					uint32_t kid = get32(rec, 0x9c + 4 * k);
++					if ((mask & (1u << k)) && !(mask_null & (1u << k)) && kid != 0) {
++						valid++;
++					}
++				}
++				layer_marks++;
++				kebab_early_mark(392, "fb: layers");
++				kebab_early_hex((unsigned long long)mask);
++				kebab_early_hex((unsigned long long)mask_null);
++				kebab_early_hex((unsigned long long)valid);
++				kebab_early_hex((unsigned long long)layer);
++				kebab_early_hex((unsigned long long)id);
++				kebab_early_hex((unsigned long long)(uint32_t)sx);
++				kebab_early_hex((unsigned long long)(uint32_t)sy);
++				kebab_early_hex((unsigned long long)(uint32_t)w);
++				kebab_early_hex((unsigned long long)(uint32_t)h);
++			}
+ 		}
++#endif
+ 		KebabSurface *s = kebab_surface_copy(id);
+ 		if (s != NULL) {
+ 			displayed[layer] = id;

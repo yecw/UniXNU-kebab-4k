@@ -243,25 +243,7 @@ KebabBlockStorageDevice::doAsyncReadWrite(IOMemoryDescriptor *buffer, UInt64 blo
 		extern void kebab_early_mark(unsigned, const char *);
 		extern void kebab_early_hex(unsigned long long);
 		static unsigned block_marks;
-		{
-		/* Report the verification outcome from a read, not from start(): logging
-		 * in the driver's start path hangs the boot. */
-		extern void kebab_early_mark(unsigned, const char *);
-		extern void kebab_early_hex(unsigned long long);
-		static unsigned verify_marks;
-		if (verify_marks < 2) {
-			verify_marks++;
-			kebab_early_mark(391, "vroot: outcome");
-			kebab_early_hex((unsigned long long)verify_debug[0]);
-			kebab_early_hex((unsigned long long)verify_debug[1]);
-			kebab_early_hex((unsigned long long)verify_debug[2]);
-			kebab_early_hex((unsigned long long)verify_debug[3]);
-			kebab_early_hex((unsigned long long)verify_debug[4]);
-			kebab_early_hex((unsigned long long)verify_debug[5]);
-			kebab_early_hex((unsigned long long)(fVerified ? 1 : 0));
-			kebab_early_hex((unsigned long long)(fHeaderOnly ? 1 : 0));
-		}
-	}
+	
 	{
 		/* The failing bio requests sit on one disk; say whether this device is
 		 * the one receiving them. */
@@ -744,6 +726,37 @@ KebabBlockStorageDevice::verifiedTransfer(IOMemoryDescriptor *buffer, UInt64 off
 						kebab_early_hex((unsigned long long)fView.image_bytes);
 						kebab_early_hex((unsigned long long)position);
 						kebab_early_hex((unsigned long long)(unsigned)vr);
+					}
+					{
+						/* The bytes the device actually read, next to the hash it
+						 * computed and the one the table expects: a wrong window
+						 * offset shows up as different bytes, not as a bad table. */
+						extern void kebab_early_mark(unsigned, const char *);
+						extern void kebab_early_hex(unsigned long long);
+						static unsigned block_marks;
+						if (block_marks < 12) {
+							uint8_t digest[32];
+							uint64_t got = 0, want = 0;
+							uint64_t w0 = 0, w1 = 0, w2 = 0, w3 = 0;
+							vr_xnu_crypto.sha256(fSnapshot + at, bytes, digest);
+							memcpy(&got, digest, 8);
+							if (fView.hashes != NULL) {
+								memcpy(&want, fView.hashes + index * 32, 8);
+							}
+							memcpy(&w0, fSnapshot + at, 8);
+							memcpy(&w1, fSnapshot + at + 8, 8);
+							memcpy(&w2, fSnapshot + at + 16, 8);
+							memcpy(&w3, fSnapshot + at + 24, 8);
+							block_marks++;
+							kebab_early_mark(390, "vr: block bytes");
+							kebab_early_hex((unsigned long long)index);
+							kebab_early_hex((unsigned long long)got);
+							kebab_early_hex((unsigned long long)want);
+							kebab_early_hex((unsigned long long)w0);
+							kebab_early_hex((unsigned long long)w1);
+							kebab_early_hex((unsigned long long)w2);
+							kebab_early_hex((unsigned long long)w3);
+						}
 					}
 					return EIO;
 				}
