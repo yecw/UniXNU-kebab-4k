@@ -502,16 +502,6 @@ KebabBlockStorageDevice::configureVerification(void)
 	if (capacity == 0 || manifestBytes == 0) {
 		return false;
 	}
-#if defined(KEBAB)
-	{
-		extern void kebab_early_mark(unsigned, const char *);
-		extern void kebab_early_hex(unsigned long long);
-		kebab_early_mark(389, "vroot: enter");
-		kebab_early_hex((unsigned long long)capacity);
-		kebab_early_hex((unsigned long long)manifestBytes);
-		kebab_early_hex((unsigned long long)(fSystemOs ? 1 : 0));
-	}
-#endif
 	for (unsigned i = 0; i < 8; i++) {
 		image_bytes |= (uint64_t)manifest[24 + i] << (8 * i);
 		blockCount |= (uint64_t)manifest[32 + i] << (8 * i);
@@ -534,20 +524,12 @@ KebabBlockStorageDevice::configureVerification(void)
 	if (headerOnly) {
 		uint64_t objectBytes = kebab_ufs_object_bytes(fSystemOs ? 1 : 0);
 		tableBytes = blockCount * 32;
-		if (objectBytes == tableBytes && tableBytes != 0) {
+		/* The object may carry more entries than this manifest covers (the
+		 * table is also written for the whole-disk variant); the signed table is
+		 * the prefix, so accept any object at least as long as it. */
+		if (objectBytes >= tableBytes && tableBytes != 0) {
 			envelopeBytes = manifestBytes + tableBytes;
 		}
-#if defined(KEBAB)
-		{
-			extern void kebab_early_mark(unsigned, const char *);
-			extern void kebab_early_hex(unsigned long long);
-			kebab_early_mark(389, "vroot: table");
-			kebab_early_hex((unsigned long long)blockCount);
-			kebab_early_hex((unsigned long long)tableBytes);
-			kebab_early_hex((unsigned long long)objectBytes);
-			kebab_early_hex((unsigned long long)headerOnly);
-		}
-#endif
 	}
 	vm_size_t total = round_page((vm_size_t)envelopeBytes) + PAGE_SIZE;
 	if (kmem_alloc(kernel_map, &fStore, total,
@@ -560,24 +542,8 @@ KebabBlockStorageDevice::configureVerification(void)
 	fTableBytes = tableBytes;
 	if (envelopeBytes > manifestBytes) {
 		int readError;
-#if defined(KEBAB)
-		{
-			extern void kebab_early_mark(unsigned, const char *);
-			extern void kebab_early_hex(unsigned long long);
-			kebab_early_mark(389, "vroot: read start");
-			kebab_early_hex((unsigned long long)tableBytes);
-		}
-#endif
 		readError = kebab_ufs_object_read(fSystemOs ? 1 : 0,
 		    (void *)(fStore + manifestBytes), 0, (size_t)tableBytes);
-#if defined(KEBAB)
-		{
-			extern void kebab_early_mark(unsigned, const char *);
-			extern void kebab_early_hex(unsigned long long);
-			kebab_early_mark(389, "vroot: read done");
-			kebab_early_hex((unsigned long long)(unsigned)readError);
-		}
-#endif
 		if (readError != 0) {
 			kebab_early_mark(297, "vroot: table read failed");
 			return false;
@@ -586,30 +552,11 @@ KebabBlockStorageDevice::configureVerification(void)
 	}
 	memcpy((void *)(fStore + round_page((vm_size_t)envelopeBytes)), verified_root_key, VR_KEY_BYTES);
 	(void)vm_map_protect(kernel_map, fStore, fStore + total, VM_PROT_READ, TRUE);
-#if defined(KEBAB)
-	{
-		extern void kebab_early_mark(unsigned, const char *);
-		extern void kebab_early_hex(unsigned long long);
-		kebab_early_mark(389, "vroot: open start");
-		kebab_early_hex((unsigned long long)envelopeBytes);
-		kebab_early_hex((unsigned long long)headerOnly);
-	}
-#endif
 	opened = headerOnly ?
 	    vr_open_header((const uint8_t *)fStore, (size_t)envelopeBytes, verified_root_key, 1,
 	        &vr_xnu_crypto, &fView) :
 	    vr_open((const uint8_t *)fStore, (size_t)envelopeBytes, verified_root_key, 1,
 	        &vr_xnu_crypto, &fView);
-#if defined(KEBAB)
-	{
-		extern void kebab_early_mark(unsigned, const char *);
-		extern void kebab_early_hex(unsigned long long);
-		kebab_early_mark(389, "vroot: open done");
-		kebab_early_hex((unsigned long long)(unsigned)opened);
-		kebab_early_hex((unsigned long long)fView.image_bytes);
-		kebab_early_hex((unsigned long long)fView.block_count);
-	}
-#endif
 	if (opened != VR_OK) {
 		kebab_early_mark(297, "vroot: open failed");
 		kebab_early_hex((unsigned long long)(unsigned)opened);
@@ -758,31 +705,6 @@ KebabBlockStorageDevice::verifiedTransfer(IOMemoryDescriptor *buffer, UInt64 off
 					/* Which block fails, and is it inside the signed range? A block
 					 * index at or past block_count means the manifest does not cover
 					 * this part of the image; anything else is a hash mismatch. */
-#if defined(KEBAB)
-					{
-						extern void kebab_early_mark(unsigned, const char *);
-						extern void kebab_early_hex(unsigned long long);
-						uint8_t digest[32];
-						uint64_t got = 0, want = 0, w0 = 0, w1 = 0, w2 = 0, w3 = 0;
-						vr_xnu_crypto.sha256(fSnapshot + at, bytes, digest);
-						memcpy(&got, digest, 8);
-						if (fView.hashes != NULL) {
-							memcpy(&want, fView.hashes + index * 32, 8);
-						}
-						memcpy(&w0, fSnapshot + at, 8);
-						memcpy(&w1, fSnapshot + at + 8, 8);
-						memcpy(&w2, fSnapshot + at + 16, 8);
-						memcpy(&w3, fSnapshot + at + 24, 8);
-						kebab_early_mark(390, "vr: block bytes");
-						kebab_early_hex((unsigned long long)index);
-						kebab_early_hex((unsigned long long)got);
-						kebab_early_hex((unsigned long long)want);
-						kebab_early_hex((unsigned long long)w0);
-						kebab_early_hex((unsigned long long)w1);
-						kebab_early_hex((unsigned long long)w2);
-						kebab_early_hex((unsigned long long)w3);
-					}
-#endif
 					extern void kebab_early_mark(unsigned, const char *);
 					extern void kebab_early_hex(unsigned long long);
 					static unsigned vr_marks;

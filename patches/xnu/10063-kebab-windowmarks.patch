@@ -1,0 +1,15 @@
+--- a/osfmk/arm64/kebab_early.c
++++ b/osfmk/arm64/kebab_early.c
+@@ -261,6 +261,12 @@
+ 	case 388:   /* ufs cmd fail */
+ 	case 389:   /* vroot stages */
+ 	case 390:   /* vr block bytes */
++	case 214:   /* ufs: OS window */
++	case 218:   /* ufs: final window */
++	case 219:   /* ufs: window head */
++	case 220:   /* ufs: window block head */
++	case 217:   /* ufs: SHNGROOT header */
++	case 215:   /* ufs: OS window rejected */
+ 	case 352:   /* fb: newUserClient */
+ 	case 353:   /* fb: AppleCLCD start */
+ 	case 354:   /* fb: AppleCLCD started */
