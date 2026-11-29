@@ -113,6 +113,9 @@ private:
 	vm_offset_t fStore = 0;
 	vm_size_t   fStoreBytes = 0;
 	uint8_t    *fSnapshot = nullptr;
+	// One snapshot buffer serves every verified read, so the reads are
+	// serialised: two page-ins at once would hash each other's bytes.
+	IOLock     *fVerifyLock = nullptr;
 #endif
 };
 
@@ -138,6 +141,10 @@ void
 KebabBlockStorageDevice::free(void)
 {
 #if defined(NATIVE_VERIFIED_BLOCK) && NATIVE_VERIFIED_BLOCK
+	if (fVerifyLock != nullptr) {
+		IOLockFree(fVerifyLock);
+		fVerifyLock = nullptr;
+	}
 	if (fSnapshot != nullptr) {
 		IOFree(fSnapshot, KEBAB_BLOCK_CHUNK);
 		fSnapshot = nullptr;
@@ -578,6 +585,12 @@ KebabBlockStorageDevice::configureVerification(void)
 			return false;
 		}
 	}
+	if (fVerifyLock == nullptr) {
+		fVerifyLock = IOLockAlloc();
+		if (fVerifyLock == nullptr) {
+			return false;
+		}
+	}
 	fHeaderOnly = headerOnly;
 	fEnvelopeBytes = envelopeBytes;
 	fVerified = true;
@@ -690,6 +703,10 @@ KebabBlockStorageDevice::verifiedTransfer(IOMemoryDescriptor *buffer, UInt64 off
 	const UInt64 end = offset + length;
 	UInt64 span = offset & ~(align - 1);
 
+	if (fVerifyLock != nullptr) {
+		IOLockLock(fVerifyLock);
+	}
+
 	while (span < end) {
 		UInt64 want = KEBAB_BLOCK_CHUNK;
 		UInt64 from, to;
@@ -700,6 +717,9 @@ KebabBlockStorageDevice::verifiedTransfer(IOMemoryDescriptor *buffer, UInt64 off
 		}
 		error = readAt(fSnapshot, span, (size_t)want);
 		if (error != 0) {
+			if (fVerifyLock != nullptr) {
+				IOLockUnlock(fVerifyLock);
+			}
 			return error;
 		}
 		for (UInt64 at = 0; at < want; at += align) {
@@ -758,6 +778,9 @@ KebabBlockStorageDevice::verifiedTransfer(IOMemoryDescriptor *buffer, UInt64 off
 							kebab_early_hex((unsigned long long)w3);
 						}
 					}
+					if (fVerifyLock != nullptr) {
+						IOLockUnlock(fVerifyLock);
+					}
 					return EIO;
 				}
 			}
@@ -768,10 +791,16 @@ KebabBlockStorageDevice::verifiedTransfer(IOMemoryDescriptor *buffer, UInt64 off
 			IOByteCount moved = buffer->writeBytes(from - offset, fSnapshot + (from - span),
 			    (IOByteCount)(to - from));
 			if (moved != (IOByteCount)(to - from)) {
+				if (fVerifyLock != nullptr) {
+					IOLockUnlock(fVerifyLock);
+				}
 				return EFAULT;
 			}
 		}
 		span += want;
+	}
+	if (fVerifyLock != nullptr) {
+		IOLockUnlock(fVerifyLock);
 	}
 	return 0;
 }
