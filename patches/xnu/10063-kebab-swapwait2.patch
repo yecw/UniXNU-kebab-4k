@@ -1,0 +1,69 @@
+--- a/iokit/Kernel/arm/KebabFramebuffer.cpp
++++ b/iokit/Kernel/arm/KebabFramebuffer.cpp
+@@ -1113,9 +1113,12 @@
+ 				kebab_early_hex((unsigned long long)args->scalarInputCount);
+ 			}
+ 		}
+-		if (swapID == 0 || swapID > fFB->fQueuedID) {
+-			/* SwapBegin without SwapEnd, or a bogus id: nothing will ever
+-			 * complete it. A defined error, not a zeroed success. */
++		if (swapID == 0) {
++			/* No id given: wait for the frame that is queued right now. */
++			swapID = fFB->fQueuedID;
++		}
++		if (swapID > fFB->fSwapID) {
++			/* Larger than any id SwapBegin handed out: nothing can complete it. */
+ 			IOLockUnlock(fFB->fLock);
+ 			ret = kIOReturnNotFound;
+ 			break;
+@@ -1124,6 +1127,9 @@
+ 			IOLockUnlock(fFB->fLock);
+ 			break;
+ 		}
++		/* An id between the queued and the handed-out one belongs to a swap that
++		 * SwapBegin started and SwapEnd has not queued yet, so it is waited for
++		 * rather than refused; the deadline bounds the wait. */
+ 		if (timeout > 0) {
+ 			uint64_t deadline = 0;
+ 			clock_interval_to_deadline(timeout, kMillisecondScale, &deadline);
+@@ -1139,6 +1145,30 @@
+ 		 * never queued (not found, above). */
+ 		ret = !fFB->availableLocked() ? kIOReturnNoDevice :
+ 		    swapID <= fFB->fCompletedID ? kIOReturnSuccess : kIOReturnTimeout;
++		{
++			/* What the caller actually gets from SwapWait, sampled: success,
++			 * timeout and not-found counts say whether frames complete at all. */
++			extern void kebab_early_mark(unsigned, const char *);
++			extern void kebab_early_hex(unsigned long long);
++			static uint32_t n_ok, n_timeout, n_bad, n_calls;
++			n_calls++;
++			if (ret == kIOReturnSuccess) {
++				n_ok++;
++			} else if (ret == kIOReturnTimeout) {
++				n_timeout++;
++			} else {
++				n_bad++;
++			}
++			if ((n_calls % 32) == 0) {
++				kebab_early_mark(402, "fb: swapwait sum");
++				kebab_early_hex((unsigned long long)n_calls);
++				kebab_early_hex((unsigned long long)n_ok);
++				kebab_early_hex((unsigned long long)n_timeout);
++				kebab_early_hex((unsigned long long)n_bad);
++				kebab_early_hex((unsigned long long)fFB->fQueuedID);
++				kebab_early_hex((unsigned long long)fFB->fCompletedID);
++			}
++		}
+ 		IOLockUnlock(fFB->fLock);
+ 		break;
+ 	}
+--- a/osfmk/arm64/kebab_early.c
++++ b/osfmk/arm64/kebab_early.c
+@@ -269,6 +269,7 @@
+ 	case 399:   /* fb: swapwait */
+ 	case 400:   /* fb: frame */
+ 	case 401:   /* fb: copy */
++	case 402:   /* fb: swapwait sum */
+ 	case 214:   /* ufs: OS window */
+ 	case 218:   /* ufs: final window */
+ 	case 219:   /* ufs: window head */

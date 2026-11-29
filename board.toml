@@ -191,7 +191,9 @@ kernel_args = [
   # and the bypass suppresses the platform-binary decision (every cs blob was
   # classified platform=0, which is what makes launchd refuse SystemOS binaries).
   "rootrw=0",
-  "data-persist=2",
+  # Isolated off after the persistent store made the boot stall before the first
+  # exec (heartbeat: stage 336, execs 0); one variable per boot.
+  "data-persist=0",
   "ufsrw=1",
   # "keepsyms=1",   (console flood)
   "cpus=1",
