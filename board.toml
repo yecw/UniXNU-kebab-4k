@@ -243,7 +243,6 @@ kernel_args = [
   "kebabusb_early=1",
   # Hand the panel over to CoreAnimation on the first present: without it the
   # early console keeps painting over the UI.
-  "kebabfb_noconsole=1",
   # CPU framebuffer for the original CoreAnimation: without it CA keeps the
   # compressed GPU path and never produces a frame this port can copy.
   "kebabcf=1",
