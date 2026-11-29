@@ -1,0 +1,61 @@
+--- a/osfmk/vm/vm_fault.c
++++ b/osfmk/vm/vm_fault.c
+@@ -975,6 +975,32 @@
+  */
+ unsigned int vm_fault_page_blocked_access = 0;
+ unsigned int vm_fault_page_forced_retry = 0;
++
++#if defined(KEBAB)
++/*
++ * Which of vm_fault_page's memory-error paths fires for a shared cache page?
++ * The vnode read path answers every request (376 is silent), so the answer is
++ * a page already flagged in error, an object no longer alive, or a guard page.
++ */
++static void
++kebab_fault_memory_error(unsigned site, vm_object_t object,
++    vm_object_offset_t offset, vm_page_t page)
++{
++	extern void kebab_early_mark(unsigned, const char *);
++	extern void kebab_early_hex(unsigned long long);
++	static unsigned seen;
++	if (seen >= 12) {
++		return;
++	}
++	seen++;
++	kebab_early_mark(377, "fault: mem err");
++	kebab_early_hex((unsigned long long)site);
++	kebab_early_hex((unsigned long long)offset);
++	kebab_early_hex((unsigned long long)(uintptr_t)object);
++	kebab_early_hex((unsigned long long)(object != VM_OBJECT_NULL ? object->alive : 0));
++	kebab_early_hex((unsigned long long)(page != VM_PAGE_NULL ? page->vmp_error : 0));
++}
++#endif
+ 
+ vm_fault_return_t
+ vm_fault_page(
+@@ -1250,6 +1276,7 @@
+ 					vm_fault_cleanup(object, first_m);
+ 					thread_interrupt_level(interruptible_state);
+ 					ktriage_record(thread_tid(current_thread()), KDBG_TRIAGE_EVENTID(KDBG_TRIAGE_SUBSYS_VM, KDBG_TRIAGE_RESERVED, KDBG_TRIAGE_VM_GUARDPAGE_FAULT), 0 /* arg */);
++					kebab_fault_memory_error(1, object, offset, VM_PAGE_NULL);
+ 					return VM_FAULT_MEMORY_ERROR;
+ 				}
+ 			}
+@@ -1271,6 +1298,7 @@
+ 				thread_interrupt_level(interruptible_state);
+ 
+ 				ktriage_record(thread_tid(current_thread()), KDBG_TRIAGE_EVENTID(KDBG_TRIAGE_SUBSYS_VM, KDBG_TRIAGE_RESERVED, KDBG_TRIAGE_VM_PAGE_HAS_ERROR), 0 /* arg */);
++				kebab_fault_memory_error(2, object, offset, m);
+ 				return VM_FAULT_MEMORY_ERROR;
+ 			}
+ 			if (m->vmp_restart) {
+--- a/osfmk/arm64/kebab_early.c
++++ b/osfmk/arm64/kebab_early.c
+@@ -247,6 +247,7 @@
+ 	case 374:   /* sr: page */
+ 	case 375:   /* fault: prot */
+ 	case 376:   /* vnode read */
++	case 377:   /* fault: mem err */
+ 	case 352:   /* fb: newUserClient */
+ 	case 353:   /* fb: AppleCLCD start */
+ 	case 354:   /* fb: AppleCLCD started */

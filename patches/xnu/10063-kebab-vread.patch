@@ -1,0 +1,40 @@
+--- a/osfmk/vm/bsd_vm.c
++++ b/osfmk/vm/bsd_vm.c
+@@ -827,6 +827,27 @@
+ 	    (upl_size_t) cnt,
+ 	    flags,
+ 	    &local_error);
++#if defined(KEBAB)
++	{
++		/* The shared region pager reports KERN_MEMORY_ERROR for a few cache
++		 * pages and this function drops the underlying I/O error unless
++		 * kret is 1, so print it: kret, errno, the file offset and the file
++		 * size say whether the read failed or the offset is past the end. */
++		extern void kebab_early_mark(unsigned, const char *);
++		extern void kebab_early_hex(unsigned long long);
++		static unsigned bio_marks;
++		if ((kret != 0 || local_error != 0) && bio_marks < 16) {
++			bio_marks++;
++			kebab_early_mark(376, "vnode read");
++			kebab_early_hex((unsigned long long)(unsigned)kret);
++			kebab_early_hex((unsigned long long)(unsigned)local_error);
++			kebab_early_hex((unsigned long long)base_offset);
++			kebab_early_hex((unsigned long long)cnt);
++			kebab_early_hex((unsigned long long)
++			    vnode_pager_get_filesize(vnode_object->vnode_handle));
++		}
++	}
++#endif
+ /*
+  *       if(kret == PAGER_ABSENT) {
+  *       Need to work out the defs here, 1 corresponds to PAGER_ABSENT
+--- a/osfmk/arm64/kebab_early.c
++++ b/osfmk/arm64/kebab_early.c
+@@ -246,6 +246,7 @@
+ 	case 373:   /* user abort */
+ 	case 374:   /* sr: page */
+ 	case 375:   /* fault: prot */
++	case 376:   /* vnode read */
+ 	case 352:   /* fb: newUserClient */
+ 	case 353:   /* fb: AppleCLCD start */
+ 	case 354:   /* fb: AppleCLCD started */
