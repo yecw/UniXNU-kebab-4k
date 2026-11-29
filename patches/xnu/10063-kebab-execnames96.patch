@@ -1,0 +1,11 @@
+--- a/bsd/kern/kern_exec.c
++++ b/bsd/kern/kern_exec.c
+@@ -956,7 +956,7 @@
+ 			kebab_early_mark(348, "exec count");
+ 			kebab_early_hex((unsigned long long)kebab_exec_count);
+ 		}
+-		if (kebab_exec_named < 10 && strncmp(p->p_name, "xpcproxy", 8) != 0) {
++		if (kebab_exec_named < 96 && strncmp(p->p_name, "xpcproxy", 8) != 0) {
+ 			kebab_exec_named++;
+ 			kebab_early_mark(347, "exec:");
+ 			kebab_early_name(p->p_name);
