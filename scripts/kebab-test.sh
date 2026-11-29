@@ -23,10 +23,12 @@ WORK=${WORK:-$ROOT/../kebabwork}
 # IPSW with entries in ascending hash order; an ad-hoc merged single module was
 # rejected and left every SystemOS binary classified as non-platform.
 TRUSTCACHE=${TRUSTCACHE:-$WORK/trustcache/kebab-static-system.bundle}
-# Data seed: 8 GiB sparse APFS container (seed-data-grow.py --gib 8), packed to
-# ~1.2 MB. The 32 MiB seed filled up and every pageout returned ENOSPC, which
-# marked pages in error and killed SpringBoard and the other daemons.
-DATA_RAMDISK=${DATA_RAMDISK:-$UNIXNU/build/owner-data-fixture/owner-data-skip-8g.dbr}
+# Data seed: 1 GiB sparse APFS container (seed-data-grow.py --gib 1), packed to
+# ~1.2 MB, matching the reference's 1024 MiB. The 32 MiB seed filled up and every
+# pageout returned ENOSPC, which marked pages in error and killed the daemons.
+# Above 2 GiB RamBlock switches to its big-disk form, which needs the persistent
+# store before writes are accepted, so 1 GiB is the volatile limit that works.
+DATA_RAMDISK=${DATA_RAMDISK:-$UNIXNU/build/owner-data-fixture/owner-data-skip-1g.dbr}
 OUT=${OUT:-$ROOT/build/kebab-test}
 
 FLASH=0
