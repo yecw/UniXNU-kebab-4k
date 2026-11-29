@@ -48,6 +48,9 @@ extern "C" const uint64_t verified_root_manifest_bytes;
 extern "C" const uint8_t verified_root_key[];
 extern "C" const uint8_t verified_root_manifest_systemos[];
 extern "C" const uint64_t verified_root_manifest_systemos_bytes;
+
+// Verification outcome, recorded where logging is unsafe and printed from the read path.
+static uint64_t verify_debug[8];
 extern "C" uint64_t kebab_ufs_object_bytes(int which);
 extern "C" int kebab_ufs_object_read(int which, void *buffer, uint64_t offset, size_t length);
 extern "C" int kebab_verified_root_configured(void);
@@ -241,6 +244,25 @@ KebabBlockStorageDevice::doAsyncReadWrite(IOMemoryDescriptor *buffer, UInt64 blo
 		extern void kebab_early_hex(unsigned long long);
 		static unsigned block_marks;
 		{
+		/* Report the verification outcome from a read, not from start(): logging
+		 * in the driver's start path hangs the boot. */
+		extern void kebab_early_mark(unsigned, const char *);
+		extern void kebab_early_hex(unsigned long long);
+		static unsigned verify_marks;
+		if (verify_marks < 2) {
+			verify_marks++;
+			kebab_early_mark(391, "vroot: outcome");
+			kebab_early_hex((unsigned long long)verify_debug[0]);
+			kebab_early_hex((unsigned long long)verify_debug[1]);
+			kebab_early_hex((unsigned long long)verify_debug[2]);
+			kebab_early_hex((unsigned long long)verify_debug[3]);
+			kebab_early_hex((unsigned long long)verify_debug[4]);
+			kebab_early_hex((unsigned long long)verify_debug[5]);
+			kebab_early_hex((unsigned long long)(fVerified ? 1 : 0));
+			kebab_early_hex((unsigned long long)(fHeaderOnly ? 1 : 0));
+		}
+	}
+	{
 		/* The failing bio requests sit on one disk; say whether this device is
 		 * the one receiving them. */
 		extern void kebab_early_mark(unsigned, const char *);
@@ -499,6 +521,8 @@ KebabBlockStorageDevice::configureVerification(void)
 	bool headerOnly;
 	int  opened;
 
+	verify_debug[0] = capacity;
+	verify_debug[1] = manifestBytes;
 	if (capacity == 0 || manifestBytes == 0) {
 		return false;
 	}
@@ -506,6 +530,8 @@ KebabBlockStorageDevice::configureVerification(void)
 		image_bytes |= (uint64_t)manifest[24 + i] << (8 * i);
 		blockCount |= (uint64_t)manifest[32 + i] << (8 * i);
 	}
+	verify_debug[2] = image_bytes;
+	verify_debug[3] = blockCount;
 	if (image_bytes != capacity) {
 		kebab_early_mark(297, "vroot: capacity mismatch");
 		kebab_early_hex(image_bytes);
@@ -557,6 +583,8 @@ KebabBlockStorageDevice::configureVerification(void)
 	        &vr_xnu_crypto, &fView) :
 	    vr_open((const uint8_t *)fStore, (size_t)envelopeBytes, verified_root_key, 1,
 	        &vr_xnu_crypto, &fView);
+	verify_debug[4] = (uint64_t)(unsigned)opened;
+	verify_debug[5] = (uint64_t)fView.block_count;
 	if (opened != VR_OK) {
 		kebab_early_mark(297, "vroot: open failed");
 		kebab_early_hex((unsigned long long)(unsigned)opened);
