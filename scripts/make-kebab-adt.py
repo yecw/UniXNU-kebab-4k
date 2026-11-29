@@ -237,7 +237,11 @@ def main():
                         ('#address-cells', struct.pack('<I', 2)),
                         ('#size-cells', struct.pack('<I', 2)),
                         ('ranges', struct.pack('<QQQ', 0, ARMIO_BASE, ARMIO_SIZE))],
-             [node('gic', [('compatible', b'arm,gic-v3\0'),
+             # The node is named intc, not gic: ArmCpu::mapGic() looks it up by the
+             # IODeviceTree path /arm-io/intc (UniXNU/drivers/ArmCpu/ArmCpu.cpp:334)
+             # and leaves its distributor unmapped (armcpu_gic_ready 0, every SPI
+             # attach kIOReturnNotReady) when the name differs.
+             [node('intc', [('compatible', b'arm,gic-v3\0'),
                            ('interrupt-controller', b'master\0'),
                            ('#interrupt-cells', struct.pack('<I', 3)),
                            ('reg', struct.pack('<4Q',
