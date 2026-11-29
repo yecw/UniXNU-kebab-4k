@@ -15,7 +15,7 @@ new file mode 100644
 index 0000000..1d66736
 --- /dev/null
 +++ b/bsd/dev/kebab_ufs.c
-@@ -0,0 +1,852 @@
+@@ -0,0 +1,866 @@
 +/*
 + * KEBAB internal UFS root device (read-only).
 + *
@@ -592,6 +592,20 @@ index 0000000..1d66736
 +done:
 +	lck_mtx_unlock(&kebab_ufs_lock);
 +	if (error) {
++		/* The BSD disk path reports its own errors: name the errno, the LBA and
++		 * the length, and how much of the partition the request covered. */
++		extern void kebab_early_mark(unsigned, const char *);
++		extern void kebab_early_hex(unsigned long long);
++		static unsigned strat_marks;
++		if (strat_marks < 12) {
++			strat_marks++;
++			kebab_early_mark(383, "ufs strat fail");
++			kebab_early_hex((unsigned long long)(unsigned)error);
++			kebab_early_hex((unsigned long long)buf_blkno(bp));
++			kebab_early_hex((unsigned long long)buf_count(bp));
++			kebab_early_hex((unsigned long long)su.first_block);
++			kebab_early_hex((unsigned long long)su.nblocks);
++		}
 +		buf_seterror(bp, error);
 +	}
 +	buf_biodone(bp);
