@@ -1,0 +1,57 @@
+--- a/iokit/Kernel/arm/KebabFramebuffer.cpp
++++ b/iokit/Kernel/arm/KebabFramebuffer.cpp
+@@ -1004,6 +1004,19 @@
+ 	case kKebabFBSwapBegin:
+ 		IOLockLock(fFB->fLock);
+ 		out[0] = ++fFB->fSwapID;
++		{
++			/* Which id did SwapBegin hand out? The caller waits on it later. */
++			extern void kebab_early_mark(unsigned, const char *);
++			extern void kebab_early_hex(unsigned long long);
++			static unsigned begin_marks;
++			if (begin_marks < 8) {
++				begin_marks++;
++				kebab_early_mark(398, "fb: swapbegin");
++				kebab_early_hex((unsigned long long)out[0]);
++				kebab_early_hex((unsigned long long)fFB->fQueuedID);
++				kebab_early_hex((unsigned long long)fFB->fCompletedID);
++			}
++		}
+ 		IOLockUnlock(fFB->fLock);
+ 		outCount = 1;
+ 		break;
+@@ -1034,6 +1047,23 @@
+ 			timeout = KEBAB_FB_SWAP_WAIT_MAX_MS;
+ 		}
+ 		IOLockLock(fFB->fLock);
++		{
++			/* The caller's id against the queue: NotFound means the id it waits
++			 * on was never handed out or never queued. */
++			extern void kebab_early_mark(unsigned, const char *);
++			extern void kebab_early_hex(unsigned long long);
++			static unsigned wait_marks;
++			if (wait_marks < 8) {
++				wait_marks++;
++				kebab_early_mark(399, "fb: swapwait");
++				kebab_early_hex((unsigned long long)swapID);
++				kebab_early_hex((unsigned long long)timeout);
++				kebab_early_hex((unsigned long long)fFB->fQueuedID);
++				kebab_early_hex((unsigned long long)fFB->fCompletedID);
++				kebab_early_hex((unsigned long long)fFB->fSwapID);
++				kebab_early_hex((unsigned long long)args->scalarInputCount);
++			}
++		}
+ 		if (swapID == 0 || swapID > fFB->fQueuedID) {
+ 			/* SwapBegin without SwapEnd, or a bogus id: nothing will ever
+ 			 * complete it. A defined error, not a zeroed success. */
+--- a/osfmk/arm64/kebab_early.c
++++ b/osfmk/arm64/kebab_early.c
+@@ -265,6 +265,8 @@
+ 	case 392:   /* fb: layers */
+ 	case 396:   /* data: store */
+ 	case 397:   /* hb */
++	case 398:   /* fb: swapbegin */
++	case 399:   /* fb: swapwait */
+ 	case 214:   /* ufs: OS window */
+ 	case 218:   /* ufs: final window */
+ 	case 219:   /* ufs: window head */

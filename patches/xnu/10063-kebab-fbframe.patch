@@ -1,0 +1,76 @@
+--- a/iokit/Kernel/arm/KebabFramebuffer.cpp
++++ b/iokit/Kernel/arm/KebabFramebuffer.cpp
+@@ -651,6 +651,35 @@
+ 	uint32_t mask_null = get32(rec, 0x150);
+ 	uint32_t displayed[KEBAB_FB_LAYERS] = { 0, 0, 0, 0 };
+ 
++	{
++		/* What every frame carries, with or without content: the masks, the four
++		 * layer surface ids and how many of them name a drawable surface. A frame
++		 * that keeps arriving with none is CoreAnimation having nothing to show. */
++		extern void kebab_early_mark(unsigned, const char *);
++		extern void kebab_early_hex(unsigned long long);
++		static unsigned frame_marks;
++		if (frame_marks < 8) {
++			uint32_t ids[KEBAB_FB_LAYERS];
++			uint32_t valid = 0;
++			for (uint32_t k = 0; k < KEBAB_FB_LAYERS; k++) {
++				ids[k] = get32(rec, 0x9c + 4 * k);
++				if ((mask & (1u << k)) && !(mask_null & (1u << k)) && ids[k] != 0) {
++					valid++;
++				}
++			}
++			frame_marks++;
++			kebab_early_mark(400, "fb: frame");
++			kebab_early_hex((unsigned long long)swapID);
++			kebab_early_hex((unsigned long long)mask);
++			kebab_early_hex((unsigned long long)mask_null);
++			kebab_early_hex((unsigned long long)valid);
++			kebab_early_hex((unsigned long long)ids[0]);
++			kebab_early_hex((unsigned long long)ids[1]);
++			kebab_early_hex((unsigned long long)ids[2]);
++			kebab_early_hex((unsigned long long)ids[3]);
++		}
++	}
++
+ 	if (!fConsolePaused) {
+ 		int quiet = 0;
+ 		fConsolePaused = true;
+@@ -756,6 +785,26 @@
+ 		if (w <= 0 || h <= 0 || s->elementWidth != 1 || s->elementHeight != 1 ||
+ 		    s->memory == NULL || last > s->memory->getLength()) {
+ 			src = 0;
++		}
++		{
++			/* Did a layer actually reach the panel buffer, and with what geometry?
++			 * A frame whose layers all fail here stays black although the swap
++			 * completed. */
++			extern void kebab_early_mark(unsigned, const char *);
++			extern void kebab_early_hex(unsigned long long);
++			static unsigned copy_marks;
++			if (copy_marks < 8) {
++				copy_marks++;
++				kebab_early_mark(401, "fb: copy");
++				kebab_early_hex((unsigned long long)swapID);
++				kebab_early_hex((unsigned long long)layer);
++				kebab_early_hex((unsigned long long)id);
++				kebab_early_hex((unsigned long long)(uint32_t)dx);
++				kebab_early_hex((unsigned long long)(uint32_t)dy);
++				kebab_early_hex((unsigned long long)(uint32_t)w);
++				kebab_early_hex((unsigned long long)(uint32_t)h);
++				kebab_early_hex((unsigned long long)(src != 0 ? 1 : 0));
++			}
+ 		}
+ 		if (src != 0 && bpe == 4) {
+ 			for (int32_t y = 0; y < h; y++) {
+--- a/osfmk/arm64/kebab_early.c
++++ b/osfmk/arm64/kebab_early.c
+@@ -267,6 +267,8 @@
+ 	case 397:   /* hb */
+ 	case 398:   /* fb: swapbegin */
+ 	case 399:   /* fb: swapwait */
++	case 400:   /* fb: frame */
++	case 401:   /* fb: copy */
+ 	case 214:   /* ufs: OS window */
+ 	case 218:   /* ufs: final window */
+ 	case 219:   /* ufs: window head */
