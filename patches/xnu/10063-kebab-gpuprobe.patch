@@ -1,0 +1,22 @@
+--- a/osfmk/arm64/kebab_early.c
++++ b/osfmk/arm64/kebab_early.c
+@@ -380,6 +380,19 @@
+ 		extern char native_gpu_rows[32][256];
+ 		extern void kebab_early_row(const char *);
+ 		static unsigned rows_printed;
++		{
++			/* The reference calls the A650 probe from its board initialisation
++			 * (refs/alioth/package/LegacyDisplayProbe.cpp:1265-1267). This port
++			 * has no such hook yet, so the probe runs here, once, from the
++			 * heartbeat thread after the display and clock init have run; the
++			 * boot argument keeps it inert when removed. */
++			extern void native_gpu_probe(void) __attribute__((weak_import));
++			static unsigned probe_called;
++			if (!probe_called && &native_gpu_probe != NULL) {
++				probe_called = 1;
++				native_gpu_probe();
++			}
++		}
+ 		if (!rows_printed && native_gpu_rows[0][0] != '\0') {
+ 			rows_printed = 1;
+ 			kebab_early_mark(406, "gpu rows");
