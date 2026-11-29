@@ -1,0 +1,10 @@
+--- a/osfmk/arm64/kebab_early.c
++++ b/osfmk/arm64/kebab_early.c
+@@ -273,6 +273,7 @@
+ 	case 403:   /* surf: sel */
+ 	case 404:   /* surf: create */
+ 	case 406:   /* gpu rows */
++	case 407:   /* armcpu gic */
+ 	case 214:   /* ufs: OS window */
+ 	case 218:   /* ufs: final window */
+ 	case 219:   /* ufs: window head */

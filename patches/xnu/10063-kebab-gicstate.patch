@@ -1,0 +1,26 @@
+--- a/osfmk/arm64/kebab_early.c
++++ b/osfmk/arm64/kebab_early.c
+@@ -382,6 +382,23 @@
+ 		extern void kebab_early_row(const char *);
+ 		static unsigned rows_printed;
+ 		{
++			/* ArmCpu's GIC state: armcpu_spi_attach answers kIOReturnNotReady
++			 * while gDist is 0 or this flag is clear, which is what the GPU
++			 * probe's IRQ row showed (attach e00002d8). Print the flag and the
++			 * distributor's boot words once instead of guessing. */
++			extern volatile uint32_t armcpu_gic_ready;
++			extern volatile uint32_t armcpu_gic_boot[8];
++			static unsigned gic_printed;
++			if (!gic_printed) {
++				gic_printed = 1;
++				kebab_early_mark(407, "armcpu gic");
++				kebab_early_hex((uint64_t)armcpu_gic_ready);
++				for (unsigned i = 0; i < 4; i++) {
++					kebab_early_hex((uint64_t)armcpu_gic_boot[i]);
++				}
++			}
++		}
++		{
+ 			/* The reference calls the A650 probe from its board initialisation
+ 			 * (refs/alioth/package/LegacyDisplayProbe.cpp:1265-1267). This port
+ 			 * has no such hook yet, so the probe runs here, once, from the
