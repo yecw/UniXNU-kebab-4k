@@ -15,7 +15,7 @@ new file mode 100644
 index 0000000..1d66736
 --- /dev/null
 +++ b/bsd/dev/kebab_ufs.c
-@@ -0,0 +1,1050 @@
+@@ -0,0 +1,1063 @@
 +/*
 + * KEBAB internal UFS root device (read-only).
 + *
@@ -300,7 +300,11 @@ index 0000000..1d66736
 +		return -1;
 +	}
 +	if (!su.writable) {
++		extern void kebab_early_mark(unsigned, const char *);
++		extern void kebab_early_hex(unsigned long long);
 +		lck_mtx_unlock(&kebab_ufs_lock);
++		kebab_early_mark(396, "data: store ro");
++		kebab_early_hex((unsigned long long)native_ufs_store_mode());
 +		*why = "userdata is read-only (boot-arg ufsrw=1 needed)";
 +		return -1;
 +	}
@@ -337,6 +341,15 @@ index 0000000..1d66736
 +	kebab_store_ready = TRUE;
 +	*first = kebab_store_first;
 +	*why = "";
++	{
++		extern void kebab_early_mark(unsigned, const char *);
++		extern void kebab_early_hex(unsigned long long);
++		kebab_early_mark(396, "data: store open");
++		kebab_early_hex((unsigned long long)begin);
++		kebab_early_hex((unsigned long long)kebab_store_first);
++		kebab_early_hex((unsigned long long)blocks);
++		kebab_early_hex((unsigned long long)used);
++	}
 +	lck_mtx_unlock(&kebab_ufs_lock);
 +	return 0;
 +}
