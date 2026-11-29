@@ -1,6 +1,6 @@
 --- a/bsd/vfs/vfs_cluster.c
 +++ b/bsd/vfs/vfs_cluster.c
-@@ -724,6 +724,44 @@
+@@ -724,6 +724,54 @@
  	int upl_abort_code = 0;
  	int page_in  = 0;
  	int page_out = 0;
@@ -37,7 +37,17 @@
 +					struct vfsstatfs *sf = (mp != NULL) ? vfs_statfs(mp) : NULL;
 +					kebab_early_name(" @");
 +					kebab_early_name(sf != NULL ? sf->f_mntonname : "?");
++					kebab_early_name(" ");
++					kebab_early_name(sf != NULL ? sf->f_fstypename : "?");
 +				}
++			}
++			{
++				/* Union vnodes redirect reads to a lower vnode; if this vnode is
++				 * marked VISUNION the failure lives in that redirection. */
++				kebab_early_hex((unsigned long long)(vp != NULLVP ?
++				    (unsigned long long)vnode_vtype(vp) : 0));
++				kebab_early_hex((unsigned long long)(vp != NULLVP ?
++				    (unsigned long long)(vp->v_flag & VISUNION) : 0));
 +			}
 +		}
 +	}
