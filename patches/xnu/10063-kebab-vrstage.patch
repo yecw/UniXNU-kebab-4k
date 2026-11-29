@@ -1,0 +1,11 @@
+--- a/osfmk/arm64/kebab_early.c
++++ b/osfmk/arm64/kebab_early.c
+@@ -259,6 +259,8 @@
+ 	case 386:   /* ramblk short */
+ 	case 387:   /* window read */
+ 	case 388:   /* ufs cmd fail */
++	case 389:   /* vroot stages */
++	case 390:   /* vr block bytes */
+ 	case 352:   /* fb: newUserClient */
+ 	case 353:   /* fb: AppleCLCD start */
+ 	case 354:   /* fb: AppleCLCD started */
