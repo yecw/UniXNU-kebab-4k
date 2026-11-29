@@ -1,0 +1,28 @@
+--- a/bsd/kern/kern_exec.c
++++ b/bsd/kern/kern_exec.c
+@@ -1458,6 +1458,25 @@
+ 		imgp->ip_csflags &= ~CS_VALID;
+ 	}
+ 
++#if defined(KEBAB)
++	/*
++	 * CS_PLATFORM_BINARY has no producer in the mask above: AMFI sets it on the
++	 * blob when the trust cache classifies the cdhash as Apple platform code,
++	 * which is why it is deliberately absent there. load_result.platform_binary
++	 * is that same decision (it is what marks the task just below), but without
++	 * this the process's p_csflags never carries the bit, so csops(CS_OPS_STATUS)
++	 * tells userland that a platform binary is not one and launchd panics with
++	 * "unexpected exec of non-platform binary" (seen for siriactionsd, whose
++	 * cdhash is in the static trust cache we ship).
++	 *
++	 * This only propagates the existing decision; a blob that was not classified
++	 * platform leaves the bit clear. Reference: GFander 0152.
++	 */
++	if (load_result.platform_binary) {
++		imgp->ip_csflags |= CS_PLATFORM_BINARY;
++	}
++#endif
++
+ 	if (proc_getcsflags(p) & CS_EXEC_SET_HARD) {
+ 		imgp->ip_csflags |= CS_HARD;
+ 	}
