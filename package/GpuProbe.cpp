@@ -1198,7 +1198,10 @@ ScmRes scmCall(uint64_t fn, uint64_t arginfo, uint64_t p0, uint64_t p1, uint64_t
 // ARM_SMCCC_CALL_VAL(STD, SMC_64, OWNER_SIP, svc << 8 | cmd): PIL is service 2 (qcom_scm.h).
 constexpr uint64_t kScmPil(uint32_t cmd) {return 0x42000000u | (0x02u << 8) | cmd;}
 constexpr uint32_t kGpuPasId = 13;                                  // DT qcom,kgsl-hyp qcom,pas-id
-constexpr uint64_t kZapPhys = 0x8681a000, kZapBytes = 0x2000;       // DT pil_gpu_region@8681a000, no-map
+// The constant is the board's own DT reserved region: pipa reserves it at 0x8681a000,
+// this board's kebab-live.dts reserves pil_gpu_region@8e21a000. Writing the pipa
+// address here would copy the zap into memory XNU or firmware owns.
+constexpr uint64_t kZapPhys = 0x8e21a000, kZapBytes = 0x2000;       // DT pil_gpu_region@8e21a000, no-map
 uint32_t le32(const uint8_t *p) {return uint32_t(p[0]) | uint32_t(p[1]) << 8 | uint32_t(p[2]) << 16 | uint32_t(p[3]) << 24;}
 uint16_t le16(const uint8_t *p) {return uint16_t(p[0] | p[1] << 8);}
 void cleanToPoc(const void *p, size_t len) {
@@ -1437,9 +1440,9 @@ bool gpuInterrupt() {
                         !gRing->wait(fence, &gClock, 200000, &seen);
     spinUs(20000);
     snprintf(native_gpu_rows[kRowIrq], sizeof native_gpu_rows[0],
-             "IRQ attach %x readback %x router %llx count %u>%u nop fence %u seen %08x status now %08x masked %u",
+             "IRQ attach %x readback %x router %llx count %u>%u nop fence %u seen %08x status now %08x masked %u mask r%08x",
              static_cast<unsigned>(attached), readback, static_cast<unsigned long long>(router), first, gIrqCount, fenced, gIrqSeen,
-             gpuRead(0x201), gIrqMasked);
+             gpuRead(0x201), gIrqMasked, gpuRead(0x204));   // 0x204: RBBM_INT_0_MASK, read only
     changed();
     return gIrqAttached && fenced;
 }
