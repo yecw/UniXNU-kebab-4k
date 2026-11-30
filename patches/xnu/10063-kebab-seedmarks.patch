@@ -1,0 +1,14 @@
+--- a/osfmk/arm64/kebab_early.c
++++ b/osfmk/arm64/kebab_early.c
+@@ -199,6 +199,11 @@
+ 	case 309:   /* dsc: plan ok */
+ 	case 310:   /* dsc: open main */
+ 	case 313:   /* dsc: resolved */
++	case 406:   /* gpu rows */
++	case 407:   /* armcpu gic / adt names */
++	case 410:   /* seed: media iterator */
++	case 411:   /* seed: media entry */
++	case 412:   /* seed: ram seedInfo */
+ 	case 318:   /* dsc: map start */
+ 	case 319:   /* dsc: map result */
+ 	case 322:   /* shared region: map_file result */

@@ -1248,6 +1248,15 @@ void native_legacy_display_late_probe(void) {
 	// "the kernel stopped earlier", which the panel otherwise cannot tell apart, because both
 	// leave the DarwinBoot frame in place.
 	native_legacy_paint_reached_band();
+	// 板级适配（照参考做法）: the early framebuffer console draws into the same 0x9c000000
+	// panel memory the display is about to hand to the UI, so it has to stop writing when the
+	// display takes over (GFander/KebabEarlyConsole disables it after the cache registration;
+	// here the handover point is this probe). The USB console is a separate channel and keeps
+	// logging.
+	{
+		extern void kebab_early_disable(void) __attribute__((weak_import));
+		if (&kebab_early_disable) kebab_early_disable();
+	}
 	// sheng-ls-reset=1: empty the LaunchServices store before userland starts (BootDiagExport.c).
 	// pkd rejects every /Applications plugin because the containing app has no LS record, and its
 	// own message names 'mobile_install rebuild system user' as the remedy; there is no shell on
