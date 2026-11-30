@@ -11,21 +11,17 @@
  #define EARLY_WIDTH 1080u
  #define EARLY_HEIGHT 2400u
  #define EARLY_STRIDE (4320u / 4)
-@@ -115,7 +115,17 @@
+@@ -111,7 +115,14 @@
  		/* Mirror every panel character to the USB CDC-ACM console so the same
  		 * markers can be read on the host instead of photographed. */
  		extern void kebab_usb_log(const char *buf, size_t len);
--		kebab_usb_log(&c, 1);
 +		extern int kebab_console_muted;
 +		extern unsigned panic_active(void);
-+		/* 参考: 0094-kebab-console-mute.patch — the panel belongs to the UI and the
-+		 * USB log keeps everything. In a panic the USB event thread is stopped, so
-+		 * skip the ring (it would block) and let the text reach the panel instead. */
-+		if (!panic_active()) {
-+			kebab_usb_log(&c, 1);
-+			if (kebab_console_muted) {
-+				return;
-+			}
+ 		kebab_usb_log(&c, 1);
++		/* 参考: 0094-kebab-console-mute.patch — the panel belongs to the UI, the
++		 * USB log keeps everything, and panics still print on the panel. */
++		if (kebab_console_muted && !panic_active()) {
++			return;
 +		}
  	}
  	/* Never let the row cursor leave the panel: out-of-range rows are what turned
