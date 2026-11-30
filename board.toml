@@ -232,9 +232,6 @@ kernel_args = [
   "kebab_skip_ignition_blob=1",
   # CPU presentation, the reference order for first light (gts7xlwifi): the legacy
   # display family composited on the CPU, no GPU and no GPU interrupts.
-  # A/B: the kext load path kept on, the legacy class registration off. This separates
-  # OSKextLoadKextWithIdentifier(IOMobileGraphicsFamily) from the display probe's
-  # preModLoad/allocate steps as the cause of the Data-mount ENOENT.
   "offline-mobile-graphics-load=1",
   "offline-legacy-pm=1",
   "offline-legacy-register=1",
