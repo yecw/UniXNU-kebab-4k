@@ -238,13 +238,12 @@ kernel_args = [
   "offline-apfs-load=1",
   "offline-mobile-graphics-load=1",
   "offline-mobile-graphics-client=1",
-  # "offline-legacy-pm=...",   # A/B: legacy path off, load only
+  # Reference presentation set (refs/alioth/board.toml:566-586), A/B order: the display
+  # lifecycle without the swap gates first.
+  "offline-legacy-pm=1",
   "offline-legacy-register=1",
-  # "offline-legacy-gop=...",   # A/B: legacy path off, load only
-  # "offline-legacy-validate=...",   # A/B: legacy path off, load only
-  "offline-legacy-phase=1",   # reference: phase 1 releases the instance, phase 4 holds it
-  # "offline-legacy-transfer=...",   # A/B: legacy path off, load only
-  # "offline-legacy-cpu-present=...",   # A/B: legacy path off, load only
+  "offline-legacy-gop=1",
+  "offline-legacy-phase=4",
   "vsync=60",
   "aks=1",
   # libIgnition (dyld) reads this from the boot args: level 5 (the default) takes
@@ -268,14 +267,6 @@ kernel_args = [
   # the kernel writes launchd's disabled.plist for it and nothing else.
   "kebab-disable-watchdogd=1",
   # Display bring-up: register the legacy framebuffer and drive it from the GOP backend.
-  # "offline-legacy-register=1",
-  # "offline-legacy-gop=1",
-  # "offline-legacy-pm=1",
-  # "offline-legacy-validate=1",
-  # "offline-legacy-transfer=1",
-  # "offline-legacy-cpu-present=1",
-  # "offline-legacy-phase=4",
-  # "offline-legacy-unit-scale=2",
   # kebab code-signing policy: unsigned Mach-O ok, trust-cache classification,
   # entitlements answered, unsealed-root shared cache accepted (0x1|0x2|0x4|0x8).
   # Kernel-side DWC3 CDC-ACM console: the log ring streams to the host as a
