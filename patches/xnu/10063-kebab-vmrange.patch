@@ -1,0 +1,24 @@
+--- a/osfmk/arm64/kebab_early.c
++++ b/osfmk/arm64/kebab_early.c
+@@ -382,6 +382,21 @@
+ 		extern void kebab_early_row(const char *);
+ 		static unsigned rows_printed;
+ 		{
++			/* Where does the kernel's managed physical window start and end? The
++			 * reference zap path refuses its reserved region when it overlaps this
++			 * window (GpuProbe.cpp:1251, step -20), so these two numbers decide
++			 * whether a board can run the sequence at all. Read only. */
++			extern uint64_t vm_first_phys, vm_last_phys;
++			static unsigned vm_printed;
++			if (!vm_printed) {
++				vm_printed = 1;
++				kebab_early_mark(406, "vm range");
++				kebab_early_hex(vm_first_phys);
++				kebab_early_hex(vm_last_phys);
++				kebab_early_hex(0x8e21a000ull);
++			}
++		}
++		{
+ 			/* ArmCpu's GIC state: armcpu_spi_attach answers kIOReturnNotReady
+ 			 * while gDist is 0 or this flag is clear, which is what the GPU
+ 			 * probe's IRQ row showed (attach e00002d8). Print the flag and the

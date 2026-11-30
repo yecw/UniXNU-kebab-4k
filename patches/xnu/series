@@ -284,3 +284,4 @@ pending/adapt-0367-after-0366.patch
 10063-kebab-gpuprobe.patch
 10063-kebab-gicprobe.patch
 10063-kebab-gicstate.patch
+10063-kebab-vmrange.patch
