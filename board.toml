@@ -244,11 +244,12 @@ kernel_args = [
   "offline-legacy-reached=1",
   # Reference presentation set (refs/alioth/board.toml:566-586), A/B order: the display
   # lifecycle without the swap gates first.
-  # E8: logical PM lifecycle off; every band image stops right after display start.
-  # "offline-legacy-pm=1",
+  # E9: phase=2 holds the instance but takes no probe/start branch; if this reaches
+  # exec, the display start path is what stops the boot.
+  "offline-legacy-pm=1",
   "offline-legacy-register=1",
   "offline-legacy-gop=1",
-  "offline-legacy-phase=4",
+  "offline-legacy-phase=2",
   # The three swap gates of the reference first-frame set (refs/alioth/board.toml:580-586):
   # validate accepts the submitted surface, transfer performs the CPU copy into the
   # scanout buffer, cpu-present retires the swap so the client waits complete.
