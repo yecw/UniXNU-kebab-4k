@@ -233,7 +233,11 @@ kernel_args = [
   "kebab_skip_ignition_blob=1",
   # CPU presentation, the reference order for first light (gts7xlwifi): the legacy
   # display family composited on the CPU, no GPU and no GPU interrupts.
+  # Reference ordering keys (refs/alioth/board.toml:495-580): APFS is loaded before the
+  # graphics family, and the client probe follows the load.
+  "offline-apfs-load=1",
   "offline-mobile-graphics-load=1",
+  "offline-mobile-graphics-client=1",
   # "offline-legacy-pm=...",   # A/B: legacy path off, load only
   "offline-legacy-register=1",
   # "offline-legacy-gop=...",   # A/B: legacy path off, load only
