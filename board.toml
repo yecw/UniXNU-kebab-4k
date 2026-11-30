@@ -80,9 +80,13 @@ archives = [
   "component:SoftwareAES",
   "build-software-aes-bindings.py",
   "component:RamBlock",
-  # A650 KMD: compiles drivers/Adreno650 + the three kits into
-  # build/adreno740/libAdreno740.a, the archive CONFIG_XNU_NATIVE_ADRENO links.
-  "build-adreno650.py",
+  # The GOP display path: builds libNativeLegacyDisplay.late.a, whose absolute
+  # bindings to the prelinked IOMobileFramebufferLegacy are re-proven against this
+  # kernel on every run (refs/alioth/board.toml archives, gts7xlwifi same path).
+  "build-gop-legacy-display.py",
+  # Boot progress rows for the legacy display (gts7xlwifi: CONFIG_XNU_BOOT_PROGRESS=y
+  # and boot-progress=3).
+  "build-boot-progress.py",
 ]
 
 # Values below match the donor kernelcache pinned above; re-check them if the
@@ -113,6 +117,9 @@ roots = [
   # user client is renamed KebabSurfaceRootUserClient so the two no longer
   # collide; IOMobileGraphicsFamily stays out until the display path moves to
   # the original family.
+  # The original display family: the legacy display backend binds to its unchanged
+  # lifecycle (refs/alioth/board.toml roots). Our own display patches are gone.
+  "com.apple.iokit.IOMobileGraphicsFamily",
   "com.apple.iokit.IOSurface",
   "com.apple.kec.Libm",
   "com.apple.kec.corecrypto",
@@ -216,11 +223,18 @@ kernel_args = [
   # never returns on this port, so 10063-kebab-image4-ignition.patch answers
   # ENOENT for that one MIB while this argument is present (bring-up only).
   "kebab_skip_ignition_blob=1",
-  "pipa-gpu=10",  # Phase 6: GPU interrupts via the reference embedded-zap path
-  # Reference order: attach inside gpuInterrupt after gxOn, with the zap loaded first
-  # (refs/alioth/package/GpuProbe.cpp:1431, :1363). The zap region is this board's
-  # pil_gpu_region@8e21a000, corrected in GpuProbe.cpp.
-  "pipa-gpu-zap=1",
+  # CPU presentation, the reference order for first light (gts7xlwifi): the legacy
+  # display family composited on the CPU, no GPU and no GPU interrupts.
+  "offline-mobile-graphics-load=1",
+  "offline-legacy-pm=1",
+  "offline-legacy-register=1",
+  "offline-legacy-gop=1",
+  "offline-legacy-validate=1",
+  "offline-legacy-phase=4",
+  "offline-legacy-transfer=1",
+  "offline-legacy-cpu-present=1",
+  "vsync=60",
+  "boot-progress=3",
   # libIgnition (dyld) reads this from the boot args: level 5 (the default) takes
   # the strict boot-cryptex path and looks for preboot/Cryptexes/OS; the
   # reference rk20port uses level 1, which looks for the shared cache in the
