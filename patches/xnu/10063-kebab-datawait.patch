@@ -1,0 +1,10 @@
+--- a/bsd/kern/kern_exec.c
++++ b/bsd/kern/kern_exec.c
+@@ -8473,6 +8473,7 @@
+ 	 * panicking on the first look. The Data volume is published by an asynchronous
+ 	 * IOKit match, and a display start earlier in bsd_autoconf can push that match
+ 	 * past this call; wait the same way for the seed media, then report the error. */
++	extern void IOSleep(unsigned int);
+ 	for (int wait = 0; data_error == ENOENT && wait < 30; wait++) {
+ 		IOSleep(100);
+ 		data_error = native_owner_data_prepare(p, (user_addr_t)scratch_addr);

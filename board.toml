@@ -244,8 +244,7 @@ kernel_args = [
   # lifecycle without the swap gates first.
   # E9: phase=2 holds the instance but takes no probe/start branch; if this reaches
   # exec, the display start path is what stops the boot.
-  # E13: PM registration off for this run; the reference set is otherwise intact.
-  # "offline-legacy-pm=1",
+  "offline-legacy-pm=1",
   "offline-legacy-register=1",
   "offline-legacy-gop=1",
   "offline-legacy-phase=4",
