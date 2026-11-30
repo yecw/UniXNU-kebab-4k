@@ -234,13 +234,13 @@ kernel_args = [
   # CPU presentation, the reference order for first light (gts7xlwifi): the legacy
   # display family composited on the CPU, no GPU and no GPU interrupts.
   "offline-mobile-graphics-load=1",
-  "offline-legacy-pm=1",
-  "offline-legacy-register=1",
-  "offline-legacy-gop=1",
-  "offline-legacy-validate=1",
-  "offline-legacy-phase=4",
-  "offline-legacy-transfer=1",
-  "offline-legacy-cpu-present=1",
+  # "offline-legacy-pm=...",   # A/B: legacy path off, load only
+  # "offline-legacy-register=...",   # A/B: legacy path off, load only
+  # "offline-legacy-gop=...",   # A/B: legacy path off, load only
+  # "offline-legacy-validate=...",   # A/B: legacy path off, load only
+  # "offline-legacy-phase=...",   # A/B: legacy path off, load only
+  # "offline-legacy-transfer=...",   # A/B: legacy path off, load only
+  # "offline-legacy-cpu-present=...",   # A/B: legacy path off, load only
   "vsync=60",
   "aks=1",
   # libIgnition (dyld) reads this from the boot args: level 5 (the default) takes
