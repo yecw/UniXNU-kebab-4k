@@ -238,9 +238,10 @@ kernel_args = [
   "offline-apfs-load=1",
   "offline-mobile-graphics-load=1",
   "offline-mobile-graphics-client=1",
-  # E5: band painting disabled — it is the one difference from the four-boot-success
-  # baseline (573dae60), and every image that painted bands stopped after mark 336.
-  # "offline-legacy-reached=1",
+  # E7: USB console is off (E6), so the band ladder is the only progress report:
+  # band 3 yellow late probe, 4 cyan bsd_init done, 5 orange load_init_program entered,
+  # 6 red exec returned 0.
+  "offline-legacy-reached=1",
   # Reference presentation set (refs/alioth/board.toml:566-586), A/B order: the display
   # lifecycle without the swap gates first.
   "offline-legacy-pm=1",
