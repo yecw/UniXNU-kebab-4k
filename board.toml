@@ -217,10 +217,12 @@ kernel_args = [
   # ENOENT for that one MIB while this argument is present (bring-up only).
   "kebab_skip_ignition_blob=1",
   "pipa-gpu=10",  # Phase 6: zap through PAS 13, secure mode off, GPU IRQ
-  # Our UEFI does not preload the a650 zap, so the GPU may still be in secure mode at
-  # mode 9; the reference keeps a variant for that: send CP_SET_SECURE_MODE(0) even
-  # without a zap image (GpuProbe.cpp:1363 leaveSecure, "pipa-gpu-nozap=3 ... vendor use").
-  "pipa-gpu-nozap=3",
+  # Our UEFI does not preload the a650 zap. The reference's nozap=3 variant submits
+  # CP_SET_SECURE_MODE(0) through the ring, which this CP does not consume while the
+  # secure gate is closed (rptr/wptr stayed at 1b, "secure exit timeout"). nozap=2 is
+  # the other variant the reference names: clear RBBM_SECVID_TRUST_CNTL the way
+  # a6xx_gpu.c does when the zap is absent, before any ring submit.
+  "pipa-gpu-nozap=2",
   # libIgnition (dyld) reads this from the boot args: level 5 (the default) takes
   # the strict boot-cryptex path and looks for preboot/Cryptexes/OS; the
   # reference rk20port uses level 1, which looks for the shared cache in the
