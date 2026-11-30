@@ -238,15 +238,14 @@ kernel_args = [
   "offline-apfs-load=1",
   "offline-mobile-graphics-load=1",
   "offline-mobile-graphics-client=1",
-  # The reference band ladder (refs/alioth/board.toml:545-565): band 3 yellow = late probe,
-  # 4 cyan = bsd_init finished, 5 orange = load_init_program entered, 6 red = exec returned.
-  "offline-legacy-reached=1",
+  # E5: band painting disabled — it is the one difference from the four-boot-success
+  # baseline (573dae60), and every image that painted bands stopped after mark 336.
+  # "offline-legacy-reached=1",
   # Reference presentation set (refs/alioth/board.toml:566-586), A/B order: the display
   # lifecycle without the swap gates first.
   "offline-legacy-pm=1",
   "offline-legacy-register=1",
-  # E3: GOP mapping in startHardware off, everything else unchanged.
-  # "offline-legacy-gop=1",
+  "offline-legacy-gop=1",
   "offline-legacy-phase=4",
   # The three swap gates of the reference first-frame set (refs/alioth/board.toml:580-586):
   # validate accepts the submitted surface, transfer performs the CPU copy into the
