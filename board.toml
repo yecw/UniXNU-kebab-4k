@@ -244,7 +244,8 @@ kernel_args = [
   "offline-legacy-reached=1",
   # Reference presentation set (refs/alioth/board.toml:566-586), A/B order: the display
   # lifecycle without the swap gates first.
-  "offline-legacy-pm=1",
+  # E8: logical PM lifecycle off; every band image stops right after display start.
+  # "offline-legacy-pm=1",
   "offline-legacy-register=1",
   "offline-legacy-gop=1",
   "offline-legacy-phase=4",
