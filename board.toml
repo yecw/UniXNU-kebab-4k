@@ -192,9 +192,8 @@ size_mib = 64   # kernel + packed Data seed; the boot partition is 96 MiB
 loader = "firmware"
 title = "kebab first boot: source 4K XNU to console"
 dram_size = "0xC0000000"   # must match the hardware DTS memory node
-panic_screen = true    # official UniXNU panic screen (payload.py --panic-screen): with the early
-                        # panel console off at the display handover, this is what still draws a panic
-                        # on the panel. The old ramoops note applied to mark-based diagnostics only.
+panic_screen = false   # the entry probe that carries the panic screen rewrites __text; keep it off until
+                        # the reference USB console (QcomXnuUsbDebug) is the independent log channel
 # The early console prints arm_init stages on the panel; no reset probe (SMC
 # SYSTEM_RESET does not reset this board, so it only hangs the kernel).
 # TEMPORARY: print a message through panic() at a chosen point; the panic screen
