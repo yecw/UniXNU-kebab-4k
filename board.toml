@@ -234,7 +234,9 @@ kernel_args = [
   # display family composited on the CPU, no GPU and no GPU interrupts.
   "offline-mobile-graphics-load=1",
   "offline-legacy-pm=1",
-  "offline-legacy-register=1",
+  # Reference A/B switch (gts7xlwifi uses both; here only to separate the kext load
+  # from the legacy class registration as the cause of the Data-mount ENOENT).
+  # "offline-legacy-register=1",
   "offline-legacy-gop=1",
   "offline-legacy-validate=1",
   "offline-legacy-phase=4",
