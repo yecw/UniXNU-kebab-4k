@@ -71,9 +71,6 @@ archives = [
   # Original-PMGR bridge: package/ShengPlatformPower.cpp and this builder are
   # taken from UniXNU-pipa (kits/pipa, scripts/), not rewritten here.
   "build-platform-power.py",
-  # Boot progress zone writer (boot-progress=1); the source is UniXNU-pipa's
-  # BootRamoops.c with its restart/PMIC paths disabled.
-  "build-boot-progress.py",
   # Data volume (/private/var): the official RAM transport publishes a real
   # IOMedia seeded from the payload's scratch-data.img, and SoftwareAES is the
   # qualified crypto closure the kernel's build guard requires for it.
@@ -87,9 +84,13 @@ archives = [
   # (refs/alioth/scripts/build-gop-legacy-display.py:421).
   "component:AppleKeyStoreState",
   "build-gop-legacy-display.py",
-  # Boot progress rows for the legacy display (gts7xlwifi: CONFIG_XNU_BOOT_PROGRESS=y
-  # and boot-progress=3).
-  "build-boot-progress.py",
+  # Board link stubs (refs/alioth/package/LinkStubs.c via build-link-stubs.py): the legacy
+  # backend calls native_legacy_surface_stride() and other board callbacks that the
+  # reference board supplies from here.
+  "build-link-stubs.py",
+  # Boot progress is off: its recipe requires the sheng audited UFS/owner-root and
+  # source-corecrypto stack this board does not run. The display path only weak-imports
+  # boot_progress_* and the stubs cover that (kebab_stubs.c).
 ]
 
 # Values below match the donor kernelcache pinned above; re-check them if the
@@ -123,6 +124,10 @@ roots = [
   # The original display family: the legacy display backend binds to its unchanged
   # lifecycle (refs/alioth/board.toml roots). Our own display patches are gone.
   "com.apple.iokit.IOMobileGraphicsFamily",
+  # The reference roots beside the graphics family (refs/alioth/board.toml:218-219);
+  # the legacy display recipe resolves IOHIDFamily export names while it links.
+  "com.apple.iokit.IOHIDFamily",
+  "com.apple.iokit.IOHIDEventDriver",
   "com.apple.iokit.IOSurface",
   "com.apple.kec.Libm",
   "com.apple.kec.corecrypto",

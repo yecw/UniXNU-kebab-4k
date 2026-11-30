@@ -102,3 +102,47 @@ __attribute__((weak)) volatile unsigned int native_gpu_dcvs[15];
 __attribute__((weak)) unsigned int native_pmap_user_mappings(unsigned int page, void **pmap,
     unsigned long long *va, char *name)
 { (void)page; (void)pmap; (void)va; (void)name; return 0; }
+
+/*
+ * Temporary, board-adaptation stubs for the symbols the alioth display kit expects from
+ * alioth's own drivers (touch, PCIe, WiFi, the LS boot-diag reset). They are compiled into
+ * libNativeLegacyDisplay.late.a from refs/alioth/package/LegacyDisplayProbe.cpp, which calls
+ * them from native_legacy_display_late_probe(); this board has no drivers for them yet and
+ * none of them is on the path to a first frame. Replace with real providers when the
+ * corresponding hardware work starts. */
+__attribute__((weak)) int touchProbeStart(void) { return 0; }
+__attribute__((weak)) int alioth_pcie_init(void) { return 0; }
+__attribute__((weak)) int alioth_wifi_start(void) { return 0; }
+__attribute__((weak)) void boot_diag_ls_reset(void) {}
+
+/* C++-linkage board callbacks: the reference probe declares these without extern "C"
+ * (refs/alioth/package/LegacyDisplayProbe.cpp:1168, :1266), so the C symbols above do not
+ * satisfy the mangled references. Same temporary status as the alioth board stubs. */
+extern int kebab_board_touch_probe_start(void) __asm__("__Z15touchProbeStartv");
+int kebab_board_touch_probe_start(void) { return 0; }
+extern void kebab_board_gpu_probe(void) __asm__("_Z16native_gpu_probev");
+void kebab_board_gpu_probe(void) {}
+
+/*
+ * Temporary board-adaptation stubs, second group: the remaining symbols of the alioth
+ * board kit that this display image links before kebab has drivers for them. They are the
+ * touch probe's exported counters/state (refs/alioth/package/TouchProbe.cpp and the touch
+ * kit), the frame-buffer entry the USB debug console offers, and two UFS/model globals.
+ * None of them is on the path to the first frame; replace them with the real providers
+ * when touch, USB-framebuffer and the corresponding storage work start.
+ */
+int kebab_exec_total;
+volatile int native_ufs_smmu_base;
+volatile int native_ufs_dpu_window_build;
+volatile int native_touch_app_id, native_touch_app_rc, native_touch_crc_expected, native_touch_crc_received;
+volatile int native_touch_data0, native_touch_data1, native_touch_data2;
+volatile int native_touch_fail_step;
+volatile int native_touch_hdr0, native_touch_hdr1, native_touch_hdr2, native_touch_hdr3;
+volatile int native_touch_pin_cfg, native_touch_pin_want;
+volatile int native_touch_ready, native_touch_ready_ms, native_touch_seq;
+volatile int native_touch_stage_result, native_touch_stage_total, native_touch_stage_value;
+volatile const char *native_touch_stage_name;
+volatile int native_touch_tlmm_probe;
+void native_gpu_probe(void) {}
+void qcom_usb_debug_register_framebuffer(void *fb, unsigned long size) { (void)fb; (void)size; }
+unsigned long qcom_usb_debug_write(const void *data, unsigned long size) { (void)data; return size; }

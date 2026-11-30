@@ -18,7 +18,7 @@ CONFIG_XNU_NATIVE_PAN=y
 CONFIG_XNU_CRYPTO_BOOTSTRAP="prelinked"
 
 CONFIG_XNU_ARMVIRT_PLATFORM=n
-CONFIG_XNU_EXTRA_LD_ARCHIVES="{tree}/build/kebab-stubs/libKebabStubs.a"
+CONFIG_XNU_EXTRA_LD_ARCHIVES="{tree}/build/kebab-stubs/libKebabStubs.a {tree}/build/link-stubs/libLinkStubs.a"
 
 # kebab_ufs.c is linked from the device XNU patches. Do not enable the
 # ShengUfs (SM8550 NativeUfs) archive; build-xnu-4k-baseline.sh would then
@@ -37,7 +37,7 @@ CONFIG_XNU_TRUST_CACHE_RUNTIME=y
 CONFIG_XNU_VERIFIED_ROOT_PROBE=n
 # Boot progress: the kernel log goes to the stock ramoops zone (0xB0000000)
 # through kits/kebab/BootRamoops.c and scripts/build-boot-progress.py.
-CONFIG_XNU_BOOT_PROGRESS=y
+CONFIG_XNU_BOOT_PROGRESS=n
 # This board's diagnostics need neither the UFS nor the owner-root paths.
 CONFIG_XNU_BOOT_PROGRESS_ANY=n
 CONFIG_XNU_OWNER_CACHE_MOUNT=y

@@ -539,16 +539,29 @@ if _candidate.is_file():
         _link.unlink()
     _link.symlink_to(_candidate.name)
     _alias.with_suffix('.json').write_bytes(_candidate.with_suffix('.json').read_bytes())
+# 板级适配（自研）：build-sheng-hid-input.py 的 ABI 校验针对 sheng 板的 prelink 候选
+# （vptr 0xfffffff005d045c0、IOHIDFamily extents），kebab 的候选只有图形家族，校验必然
+# KeyError；而 kebab 目前既没有触摸驱动也没有 HID 消费者，HID 对首次出画面没有作用。
+# 因此这里把 HID 输入当作可选：失败只告警并从归档里剔除 HID 对象，显示路径照常构建。
+hid_ok = True
 hid = subprocess.run(['python3', ROOT / 'scripts/build-sheng-hid-input.py'],
                      capture_output=True, text=True)
 print(hid.stdout, end='')
-require(hid.returncode == 0, 'build-sheng-hid-input.py failed: ' + (hid.stderr or hid.stdout)[-1200:])
+if hid.returncode != 0:
+    hid_ok = False
+    print('WARN: build-sheng-hid-input.py skipped for kebab (no touch driver yet); '
+          'the display archive is built without HID input', (hid.stderr or hid.stdout)[-400:])
 
 archive = OUT / 'libNativeLegacyDisplay.late.a'
 archive.unlink(missing_ok=True)
-run(['xcrun', 'ar', 'rcs', archive, late, OUT / 'original-bindings.o', probe_obj, dpu_obj, hid_probe_obj, cpufreq_obj,
-     presenter_late, hid_dir / 'NativeHidInput.late.o', hid_dir / 'hid-original-bindings.o',
-     keystore_probe_obj, keystore_late, *service_objects])
+hid_objects = ([OUT / 'HidInputProbe.o' if hid_ok else hid_probe_obj]
+               if hid_ok else [])
+if hid_ok:
+    hid_objects = [hid_probe_obj, hid_dir / 'NativeHidInput.late.o', hid_dir / 'hid-original-bindings.o']
+else:
+    hid_objects = []
+run(['xcrun', 'ar', 'rcs', archive, late, OUT / 'original-bindings.o', probe_obj, dpu_obj, cpufreq_obj,
+     presenter_late, keystore_probe_obj, keystore_late, *hid_objects, *service_objects])
 
 sources = [ROOT / 'drivers/GopFramebuffer/NativeLegacyDisplay.cpp',
            ROOT / 'drivers/GopFramebuffer/NativeLegacyRequest.h',
