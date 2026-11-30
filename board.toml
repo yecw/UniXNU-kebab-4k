@@ -238,15 +238,14 @@ kernel_args = [
   "offline-apfs-load=1",
   "offline-mobile-graphics-load=1",
   "offline-mobile-graphics-client=1",
-  # E7: USB console is off (E6), so the band ladder is the only progress report:
-  # band 3 yellow late probe, 4 cyan bsd_init done, 5 orange load_init_program entered,
-  # 6 red exec returned 0.
-  "offline-legacy-reached=1",
+  # E12: reference first-frame set with the marks-only USB log; band painting off.
+  # "offline-legacy-reached=1",
   # Reference presentation set (refs/alioth/board.toml:566-586), A/B order: the display
   # lifecycle without the swap gates first.
   # E9: phase=2 holds the instance but takes no probe/start branch; if this reaches
   # exec, the display start path is what stops the boot.
-  "offline-legacy-pm=1",
+  # E13: PM registration off for this run; the reference set is otherwise intact.
+  # "offline-legacy-pm=1",
   "offline-legacy-register=1",
   "offline-legacy-gop=1",
   "offline-legacy-phase=4",
@@ -254,9 +253,9 @@ kernel_args = [
   # validate accepts the submitted surface, transfer performs the CPU copy into the
   # scanout buffer, cpu-present retires the swap so the client waits complete.
   # control build: no validate gate
-  # "offline-legacy-validate=1",
-  # "offline-legacy-transfer=1",
-  # "offline-legacy-cpu-present=1",
+  "offline-legacy-validate=1",
+  "offline-legacy-transfer=1",
+  "offline-legacy-cpu-present=1",
   "vsync=60",
   "aks=1",
   # libIgnition (dyld) reads this from the boot args: level 5 (the default) takes
@@ -285,12 +284,10 @@ kernel_args = [
   # Kernel-side DWC3 CDC-ACM console: the log ring streams to the host as a
   # serial port. The driver also asserts QSCRATCH VBUS, which this board does
   # not wire on its own.
-  # E6: the per-character USB console write is suspected of slowing the boot past
-  # the Data volume publication; disabled for this A/B.
-  "kebabusb=0",
+  "kebabusb=1",
   # Bring the CDC-ACM port up from kernel_bootstrap so the whole boot log is
   # readable on the host, not just from bsd_init onward.
-  "kebabusb_early=0",
+  "kebabusb_early=1",
   # Hand the panel over to CoreAnimation on the first present: without it the
   # early console keeps painting over the UI.
   # CPU framebuffer for the original CoreAnimation: without it CA keeps the

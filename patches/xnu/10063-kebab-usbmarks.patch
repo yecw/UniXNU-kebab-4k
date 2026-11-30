@@ -1,0 +1,70 @@
+--- a/osfmk/console/serial_console.c
++++ b/osfmk/console/serial_console.c
+@@ -279,7 +279,8 @@
+ 	 */
+ 	{
+ 		extern void kebab_usb_log(const char *buf, size_t len);
+-		kebab_usb_log(&c, 1);
++		extern int kebab_usb_marks_only;
++		if (!kebab_usb_marks_only) kebab_usb_log(&c, 1);
+ 	}
+ #endif
+ 	bool in_debugger = (kernel_debugger_entry_count > 0);
+--- a/osfmk/arm64/kebab_early.c
++++ b/osfmk/arm64/kebab_early.c
+@@ -19,6 +19,11 @@
+  * 1 = the panel belongs to the UI: console characters go to the USB log only.
+  * panic_active() overrides it, so a panic still prints on the panel. */
+ int kebab_console_muted = 1;
++/* Probe: with 1, only marker lines are mirrored to the USB log. The per-character
++ * console mirror is what made the boot lose the Data-volume race; the marks are
++ * enough to follow the stages. Panic output still reaches the panel. */
++int kebab_usb_marks_only = 1;
++int kebab_in_mark;
+ #define EARLY_WIDTH 1080u
+ #define EARLY_HEIGHT 2400u
+ #define EARLY_STRIDE (4320u / 4)
+@@ -117,7 +122,10 @@
+ 		extern void kebab_usb_log(const char *buf, size_t len);
+ 		extern int kebab_console_muted;
+ 		extern unsigned panic_active(void);
+-		kebab_usb_log(&c, 1);
++		extern int kebab_usb_marks_only, kebab_in_mark;
++		if (!kebab_usb_marks_only || kebab_in_mark) {
++			kebab_usb_log(&c, 1);
++		}
+ 		/* 参考: 0094-kebab-console-mute.patch — the panel belongs to the UI, the
+ 		 * USB log keeps everything, and panics still print on the panel. */
+ 		if (kebab_console_muted && !panic_active()) {
+@@ -243,6 +251,7 @@
+ 	kebab_mark_suppressed = false;
+ 	kebab_hex_budget = 4;   /* a kept mark may print a few values, not a flood */
+ 		kebab_putc_budget = 200; /* cap a runaway print loop */
++	kebab_in_mark = 1;
+ 	char number[4];
+ 	unsigned int n = 0;
+ 
+@@ -260,6 +269,7 @@
+ 		kebab_early_rawputc(*p);
+ 	}
+ 	kebab_early_rawputc('\n');
++	kebab_in_mark = 0;
+ }
+ 
+ static void
+@@ -278,6 +288,7 @@
+ 		return;
+ 	}
+ 	kebab_hex_budget--;
++	kebab_in_mark = 1;
+ 	int i;
+ 
+ 	digits[0] = '0';
+@@ -289,6 +300,7 @@
+ 	digits[18] = 0;
+ 	kebab_early_string(digits);
+ 	kebab_early_rawputc('\n');
++	kebab_in_mark = 0;
+ }
+ 
+ void
