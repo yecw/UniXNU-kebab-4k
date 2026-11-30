@@ -1,0 +1,16 @@
+--- a/bsd/kern/kern_exec.c
++++ b/bsd/kern/kern_exec.c
+@@ -8426,6 +8426,13 @@
+ void
+ load_init_program(proc_t p)
+ {
++	/* Probe: band 5 is the reference's "load_init_program entered" marker (the owner
++	 * SystemOS and Data mounts returned when it is painted). 参考: package/LegacyDisplayProbe.cpp
++	 * userspace ladder; no reference kernel patch paints it in this profile. */
++	{
++		extern void native_legacy_paint_userspace_band(unsigned stage);
++		native_legacy_paint_userspace_band(5);
++	}
+ 	boot_progress_stage("load_init_program enter");
+ 	uint32_t i;
+ 	int error;

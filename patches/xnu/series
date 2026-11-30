@@ -197,6 +197,7 @@ pending/adapt-0367-after-0366.patch
 10063-kebab-cnptee.patch
 10063-kebab-panel-mute.patch
 10063-kebab-probeend.patch
+10063-kebab-probeload.patch
 10063-kebab-panicmsg.patch
 10063-kebab-namelim.patch
 10063-kebab-usb-early.patch
