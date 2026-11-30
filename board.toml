@@ -235,9 +235,7 @@ kernel_args = [
   "offline-mobile-graphics-load=1",
   "offline-legacy-pm=1",
   "offline-legacy-register=1",
-  # isolation: the GOP handoff calls the bound original methods, and that is where
-  # the fetch abort lands; off for one boot.
-  # "offline-legacy-gop=1",
+  "offline-legacy-gop=1",
   "offline-legacy-validate=1",
   "offline-legacy-phase=4",
   "offline-legacy-transfer=1",

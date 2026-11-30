@@ -132,17 +132,23 @@ void kebab_board_gpu_probe(void) {}
  * when touch, USB-framebuffer and the corresponding storage work start.
  */
 int kebab_exec_total;
-volatile int native_ufs_smmu_base;
-volatile int native_ufs_dpu_window_build;
-volatile int native_touch_app_id, native_touch_app_rc, native_touch_crc_expected, native_touch_crc_received;
-volatile int native_touch_data0, native_touch_data1, native_touch_data2;
-volatile int native_touch_fail_step;
-volatile int native_touch_hdr0, native_touch_hdr1, native_touch_hdr2, native_touch_hdr3;
-volatile int native_touch_pin_cfg, native_touch_pin_want;
-volatile int native_touch_ready, native_touch_ready_ms, native_touch_seq;
-volatile int native_touch_stage_result, native_touch_stage_total, native_touch_stage_value;
-volatile const char *native_touch_stage_name;
-volatile int native_touch_tlmm_probe;
+/* Both are FUNCTIONS in the reference probe (refs/alioth/package/LegacyDisplayProbe.cpp:1484-1485,
+ * weak_import): the probe takes &native_ufs_smmu_base and calls it, so defining them as data
+ * jumped into .bss and produced "instruction fetch abort at pc" there. Returning zero keeps the
+ * weak check true and makes the probe skip the optional DPU window build, exactly as a build
+ * without the storage driver does. */
+unsigned long native_ufs_smmu_base(void) { return 0; }
+int native_ufs_dpu_window_build(unsigned long smmu_base) { (void)smmu_base; return 0; }
+volatile unsigned native_touch_app_id, native_touch_crc_expected, native_touch_crc_received;
+volatile unsigned native_touch_app_rc[3];
+volatile unsigned native_touch_data0, native_touch_data1, native_touch_data2;
+volatile unsigned native_touch_fail_step;
+volatile unsigned native_touch_hdr0, native_touch_hdr1, native_touch_hdr2, native_touch_hdr3;
+volatile unsigned native_touch_pin_cfg[3], native_touch_pin_want;
+volatile unsigned native_touch_ready, native_touch_ready_ms, native_touch_seq;
+volatile unsigned native_touch_stage_result, native_touch_stage_total, native_touch_stage_value;
+char native_touch_stage_name[32];
+volatile unsigned native_touch_tlmm_probe[3];
 void native_gpu_probe(void) {}
 void qcom_usb_debug_register_framebuffer(void *fb, unsigned long size) { (void)fb; (void)size; }
 unsigned long qcom_usb_debug_write(const void *data, unsigned long size) { (void)data; return size; }
