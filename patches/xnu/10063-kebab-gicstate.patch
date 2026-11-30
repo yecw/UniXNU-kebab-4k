@@ -1,6 +1,6 @@
 --- a/osfmk/arm64/kebab_early.c
 +++ b/osfmk/arm64/kebab_early.c
-@@ -382,6 +382,25 @@
+@@ -382,6 +382,30 @@
  		extern void kebab_early_row(const char *);
  		static unsigned rows_printed;
  		{
@@ -11,12 +11,17 @@
 +			extern volatile uint32_t armcpu_gic_ready;
 +			extern volatile uint32_t armcpu_gic_boot[8];
 +			extern volatile uint32_t armcpu_gic_diag_stage;
++			extern volatile uint32_t armcpu_adt_names[4];
 +			static unsigned gic_printed;
 +			if (!gic_printed) {
 +				gic_printed = 1;
 +				kebab_early_mark(407, "armcpu gic");
 +				kebab_early_hex((uint64_t)armcpu_gic_ready);
 +				kebab_early_hex((uint64_t)armcpu_gic_diag_stage);
++				kebab_early_mark(407, "adt names");
++				for (unsigned i = 0; i < 4; i++) {
++					kebab_early_hex((uint64_t)armcpu_adt_names[i]);
++				}
 +				for (unsigned i = 0; i < 4; i++) {
 +					kebab_early_hex((uint64_t)armcpu_gic_boot[i]);
 +				}
