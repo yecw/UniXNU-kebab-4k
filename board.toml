@@ -232,7 +232,9 @@ kernel_args = [
   "kebab_skip_ignition_blob=1",
   # CPU presentation, the reference order for first light (gts7xlwifi): the legacy
   # display family composited on the CPU, no GPU and no GPU interrupts.
-  "offline-mobile-graphics-load=1",
+  # Diagnostic A/B: display probe off at runtime to see whether the Data mount ENOENT
+  # is caused by the legacy display probe running before it.
+  "offline-mobile-graphics-load=0",
   "offline-legacy-pm=1",
   "offline-legacy-register=1",
   "offline-legacy-gop=1",
