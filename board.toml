@@ -216,10 +216,11 @@ kernel_args = [
   # never returns on this port, so 10063-kebab-image4-ignition.patch answers
   # ENOENT for that one MIB while this argument is present (bring-up only).
   "kebab_skip_ignition_blob=1",
-  "pipa-gpu=10",  # Phase 6: GPU interrupt diagnostics; default no-zap path, no secure writes
-  # The embedded-zap path (pipa-gpu-zap=1) is corrected to this board's reserved region
-  # but is left off for this boot: it copies the zap into pil_gpu_region and a mistake
-  # there resets the panel, which the last attempt did.
+  "pipa-gpu=10",  # Phase 6: GPU interrupts via the reference embedded-zap path
+  # Reference order: attach inside gpuInterrupt after gxOn, with the zap loaded first
+  # (refs/alioth/package/GpuProbe.cpp:1431, :1363). The zap region is this board's
+  # pil_gpu_region@8e21a000, corrected in GpuProbe.cpp.
+  "pipa-gpu-zap=1",
   # libIgnition (dyld) reads this from the boot args: level 5 (the default) takes
   # the strict boot-cryptex path and looks for preboot/Cryptexes/OS; the
   # reference rk20port uses level 1, which looks for the shared cache in the

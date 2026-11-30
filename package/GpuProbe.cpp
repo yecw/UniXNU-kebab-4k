@@ -1427,36 +1427,12 @@ void gpuIrq(void *) {
 }
 // The secure-mode fence left CP_CACHE_FLUSH_TS set, so a working line fires as soon as it is enabled; a CP_NOP fence must fire it
 // again.
-/* 自研（本板差异，非参考做法）: the reference attaches inside gpuInterrupt, after gxOn
- * (refs/alioth/package/GpuProbe.cpp:1431), because its bootloader preloads the a650 zap so the
- * line is quiet during power-on. Here the GIC now delivers interrupts, and the GPU/GMU level
- * line is asserted as soon as GX powers
- * up. The reference attaches after gxOn because its bootloader has already loaded the zap and the
- * line is quiet at that point; here the line can be pending before any handler exists, which is a
- * level-interrupt storm on a distributor that is now enabled. Attach before GX instead; the later
- * gpuInterrupt() reuses the registration. */
-uint32_t gIrqReadback;
-uint64_t gIrqRouter = ~0ull;
-bool gpuIrqAttach() {
-    gIrqReadback = 0;
-    gIrqRouter = ~0ull;
-    const IOReturn attached = armcpu_spi_attach(32 + 300, false, gpuIrq, nullptr, &gIrqReadback, &gIrqRouter);
-    gIrqAttached = attached == kIOReturnSuccess;
-    return gIrqAttached;
-}
-
 bool gpuInterrupt() {
     native_gpu_step = 140;
-    const uint32_t readback = gIrqReadback;
-    const uint64_t router = gIrqRouter;
-    const IOReturn attached = gIrqAttached ? kIOReturnSuccess : kIOReturnNotReady;
-    if (!gIrqAttached && !gpuIrqAttach()) {
-        snprintf(native_gpu_rows[kRowIrq], sizeof native_gpu_rows[0],
-                 "IRQ attach %x readback %x router %llx", static_cast<unsigned>(kIOReturnNotReady),
-                 gIrqReadback, static_cast<unsigned long long>(gIrqRouter));
-        changed();
-        return false;
-    }
+    uint32_t readback = 0;
+    uint64_t router = ~0ull;
+    const IOReturn attached = armcpu_spi_attach(32 + 300, false, gpuIrq, nullptr, &readback, &router);
+    gIrqAttached = attached == kIOReturnSuccess;
     spinUs(20000);
     const uint32_t first = gIrqCount;
     uint32_t nop = 0, fence = 0, seen = 0;
@@ -2097,7 +2073,6 @@ void gpuThread(void *, wait_result_t) {
     if (gMode >= 7) gmuColdStart(r, native_gpu_clocks);
     gpuMark("gmucold");
     { unsigned p = 0; if (PE_parse_boot_argn("pipa-gpu-region-probe", &p, sizeof p) && p) touchRegion("after-gmu"); }
-    if (gMode >= 8 && gColdOk && gMode >= 10) { gpuIrqAttach(); }
     if (gMode >= 8 && gColdOk) gxOn();
     { unsigned p = 0; if (PE_parse_boot_argn("pipa-gpu-region-probe", &p, sizeof p) && p) touchRegion("after-gx"); }
     gpuMark("gx");
