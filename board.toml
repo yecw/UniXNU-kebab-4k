@@ -282,10 +282,12 @@ kernel_args = [
   # Kernel-side DWC3 CDC-ACM console: the log ring streams to the host as a
   # serial port. The driver also asserts QSCRATCH VBUS, which this board does
   # not wire on its own.
-  "kebabusb=1",
+  # E6: the per-character USB console write is suspected of slowing the boot past
+  # the Data volume publication; disabled for this A/B.
+  "kebabusb=0",
   # Bring the CDC-ACM port up from kernel_bootstrap so the whole boot log is
   # readable on the host, not just from bsd_init onward.
-  "kebabusb_early=1",
+  "kebabusb_early=0",
   # Hand the panel over to CoreAnimation on the first present: without it the
   # early console keeps painting over the UI.
   # CPU framebuffer for the original CoreAnimation: without it CA keeps the
