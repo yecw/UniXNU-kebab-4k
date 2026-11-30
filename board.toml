@@ -235,7 +235,7 @@ kernel_args = [
   # display family composited on the CPU, no GPU and no GPU interrupts.
   "offline-mobile-graphics-load=1",
   # "offline-legacy-pm=...",   # A/B: legacy path off, load only
-  # "offline-legacy-register=...",   # A/B: legacy path off, load only
+  "offline-legacy-register=1",
   # "offline-legacy-gop=...",   # A/B: legacy path off, load only
   # "offline-legacy-validate=...",   # A/B: legacy path off, load only
   # "offline-legacy-phase=...",   # A/B: legacy path off, load only
