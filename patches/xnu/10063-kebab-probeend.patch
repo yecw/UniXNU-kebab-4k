@@ -1,0 +1,16 @@
+--- a/bsd/kern/bsd_init.c
++++ b/bsd/kern/bsd_init.c
+@@ -1406,6 +1406,13 @@
+ 	 */
+ 	extern void native_legacy_display_late_probe(void);
+ 	native_legacy_display_late_probe();
++	/* Probe: band 4 normally means "bsdinit_task ran". Painted right after the late
++	 * probe returns so a photograph separates "hung inside the probe" from "hung
++	 * after it in bsd_autoconf". 参考: package/LegacyDisplayProbe.cpp band ladder. */
++	{
++		extern void native_legacy_paint_userspace_band(unsigned stage);
++		native_legacy_paint_userspace_band(4);
++	}
+ #endif
+ 	return result;
+ }
