@@ -7,3 +7,7 @@ unixnu.local.toml
 .cache/
 __pycache__/
 *.pyc
+
+# Build products of scripts/kebab-test.sh and the display audit; the recipes
+# regenerate them, and fd.bin alone is 70 MiB.
+build/
