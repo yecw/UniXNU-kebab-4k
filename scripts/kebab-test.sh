@@ -64,7 +64,7 @@ fi
 mkdir -p "$OUT"
 
 echo "=== patch series ==="
-"$UNIXNU"/../UniXNU-kebab-stevedang/scripts/check-patch-series.py 2>/dev/null |
+"$UNIXNU"/../UniXNU-kebab-4k/scripts/check-patch-series.py 2>/dev/null |
 	tail -1 || python3 "$ROOT/scripts/check-patch-series.py" | tail -1
 
 # The kernel step reuses the generated config and tree unless they are refreshed, so a

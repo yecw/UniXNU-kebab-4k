@@ -20,7 +20,7 @@ already reaches userspace and SpringBoard; the open problem is display.
 - Every change must cite an official/reference implementation (`refs/alioth`,
   `refs/UniXNU-sheng`, `refs/UniXNU-kebab`, `refs/picasso`, `GFander-kebab`).
   Label anything self-invented and get approval before implementing it.
-- Commit to `yecw/UniXNU-kebab`; the workspace is `/Users/luminzhi/UniXNU`.
+- Commit to `yecw/UniXNU-kebab-4k` (renamed from `yecw/UniXNU-kebab`; GitHub redirects the old URL); the workspace is `/Users/luminzhi/UniXNU`.
 
 ## The loop that works
 
