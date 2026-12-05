@@ -24,7 +24,7 @@
 +#endif
 --- /dev/null
 +++ b/bsd/dev/kebab_reboot.c
-@@ -0,0 +1,363 @@
+@@ -0,0 +1,370 @@
 +/* KEBAB board reset policy, separate from DWC3 endpoint/transport state.
 + * Existing PON gates, verification, rollback, log flush and PSCI behavior
 + * are retained. IMEM and probe state are private to this resident C layer. */
@@ -253,8 +253,7 @@
 +	 * uncontrolled experiment: if the masked write fails, the boot that
 +	 * follows would not be attributable to the PON reason.
 +	 */
-+	if ((panic_active() ? kebab_spmi_pon_reason_write() :
-+	    kebab_spmi_pon_reason_write_normal()) != 0) {
++	if (kebab_spmi_pon_reason_write() != 0) {
 +		printf("KEBAB FASTBOOT: PON restart reason was not verified; not resetting\n");
 +		return;
 +	}
@@ -277,8 +276,16 @@
 +	__asm__ volatile ("dsb sy" ::: "memory");
 +	if (use_reset2) {
 +		(void)kr_platform_restart2();
-+	} else {
++	} else if (panic_active()) {
++		/* Panic context: the standard PE restart path (0167 keeps the reset
++		 * inside the panic teardown, no VFS sync). */
 +		(void)kebab_reboot_plain();
++	} else {
++		/* Host command on a running kernel: do not enter the PE lock path,
++		 * which blocks forever when another thread is wedged.  The 0105
++		 * console reboot resets with the direct SYSTEM_RESET call, and the
++		 * PON reason above came from the lock-free core. */
++		(void)kebab_psci_call(KEBAB_PSCI_SYSTEM_RESET, 0, 0);
 +	}
 +	/* PSCI reset must never return, even with zero. Any return is failure. */
 +	/* A later reset must not inherit an undelivered fastboot request. */
