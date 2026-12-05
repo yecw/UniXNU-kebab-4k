@@ -1,0 +1,65 @@
+--- a/osfmk/kern/debug.c
++++ b/osfmk/kern/debug.c
+@@ -385,6 +385,12 @@
+ kernel_debugging_restricted(void)
+ {
+ #if XNU_TARGET_OS_OSX
++#if defined(KEBAB) && defined(DEVELOPMENT)
++	/*
++	 * Soft 0097: board has no /chosen/asmb/lp-sip0; keep panicDebugging.
++	 */
++	return FALSE;
++#endif
+ #if CONFIG_CSR
+ 	if (csr_check(CSR_ALLOW_KERNEL_DEBUGGER) != 0) {
+ 		return TRUE;
+@@ -1256,6 +1262,18 @@
+ void
+ panic_spin_forever(void)
+ {
++#if defined(KEBAB)
++	{
++		/*
++		 * Soft 0097-kebab-panic-stop: keep USB alive after panic report.
++		 */
++		extern void kebab_usb_panic_spin(void) __dead2;
++		extern bool kebab_usb_console_ready(void);
++		if (kebab_usb_console_ready()) {
++			kebab_usb_panic_spin();
++		}
++	}
++#endif
+ 	for (;;) {
+ #if defined(__arm__) || defined(__arm64__)
+ 		/* On arm32, which doesn't have a WFE timeout, this may not return.  But that should be OK on this path. */
+--- a/osfmk/arm64/machine_routines.c
++++ b/osfmk/arm64/machine_routines.c
+@@ -46,6 +46,9 @@
+ #include <prng/random.h>
+ #include <kern/startup.h>
+ #include <kern/thread.h>
++#if defined(KEBAB)
++#include <kern/debug.h>
++#endif
+ #include <kern/timer_queue.h>
+ #include <mach/machine.h>
+ #include <machine/atomic.h>
+@@ -896,6 +899,18 @@
+ void
+ halt_all_cpus(boolean_t reboot)
+ {
++#if defined(KEBAB)
++	/* Soft 0167: early panic may precede PlatformExpert; keep USB command loop. */
++	{
++		extern bool kebab_usb_console_ready(void);
++		extern bool kebab_usb_restart_armed(void);
++		extern void kebab_usb_panic_spin(void) __dead2;
++		if (panic_active() && kebab_usb_console_ready() &&
++		    !kebab_usb_restart_armed()) {
++			kebab_usb_panic_spin();
++		}
++	}
++#endif
+ 	if (reboot) {
+ 		printf("MACH Reboot\n");
+ 		PEHaltRestart(kPERestartCPU);

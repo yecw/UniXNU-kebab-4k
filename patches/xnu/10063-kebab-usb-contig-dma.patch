@@ -1,0 +1,82 @@
+--- /dev/null
++++ b/bsd/dev/kebab_dma_limits.h
+@@ -0,0 +1,24 @@
++/* Conservative firmware DMA aperture; no SMMU ownership or mapping change. */
++#ifndef KEBAB_DMA_LIMITS_H
++#define KEBAB_DMA_LIMITS_H
++#include <pexpert/pexpert.h>
++#include <mach/vm_param.h>
++static inline bool
++kebab_dma32_requested(void)
++{
++ uint32_t enabled = 0;
++ return PE_parse_boot_argn("kebab_dma32", &enabled, sizeof(enabled)) && enabled == 1;
++}
++static inline ppnum_t
++kebab_dma32_max_pnum(void)
++{
++ return kebab_dma32_requested() ? (ppnum_t)atop_64(UINT32_MAX) : 0;
++}
++static inline bool
++kebab_dma_fits(uint64_t address, uint64_t bytes, unsigned bits)
++{
++ if (!address || !bytes || (bits != 32 && bits != 64)) return false;
++ uint64_t maximum = bits == 32 ? UINT32_MAX : UINT64_MAX;
++ return address <= maximum && bytes - 1 <= maximum - address;
++}
++#endif
+--- a/bsd/dev/kebab_usb.c
++++ b/bsd/dev/kebab_usb.c
+@@ -38,6 +38,7 @@
+ #include <arm/cpu_number.h>
+ #include <arm/dbgwrap.h>
+ #include "kebab_reboot.h"
++#include "kebab_dma_limits.h"
+ #include "kebab_spmi_clients.h"
+ 
+ static void ud_bus_error_report(const char *when);
+@@ -45,6 +46,8 @@
+ /* Declared in arm/machine_routines.h, behind a guard this build does not
+  * satisfy; the negroni port spells it out for the same reason. */
+ extern vm_offset_t ml_io_map(vm_offset_t phys_addr, vm_size_t size);
++/* Declared in vm/pmap.h but not exported by this SDK configuration. */
++extern ppnum_t pmap_find_phys(pmap_t pmap, addr64_t va);
+ 
+ void kebab_usb_log(const char *buf, size_t len);
+ void kebab_usb_log_flush(void);
+@@ -1452,16 +1455,32 @@
+ 	kebab_reboot_init();
+ 	kebab_spmi_init();
+ 	/* wired pages need a real tag: VM_KERN_MEMORY_NONE trips an assertion */
+-	if (kmem_alloc(kernel_map, &ud.dma, UD_SIZE, KMA_DATA | KMA_NOFAIL,
++	if (kmem_alloc_contig(kernel_map, &ud.dma, UD_SIZE, PAGE_MASK,
++	    kebab_dma32_requested() ? (ppnum_t)atop_64(UINT32_MAX) : (ppnum_t)-1,
++	    0, KMA_DATA | KMA_ZERO | (kebab_dma32_requested() ? 0 : KMA_NOFAIL),
+ 	    VM_KERN_MEMORY_BSD) != KERN_SUCCESS) {
+-		printf("KEBAB USB: no DMA memory\n");
++		printf("KEBAB USB: no contiguous DMA memory\n");
+ 		return;
+ 	}
+ 	ud.dma_pa = (uint64_t)ml_vtophys(ud.dma);
+-	if (ud.dma_pa == 0) {
++	if (!kebab_dma_fits(ud.dma_pa, UD_SIZE, kebab_dma32_requested() ? 32 : 64)) {
+ 		printf("KEBAB USB: DMA page has no physical backing\n");
+ 		return;
+ 	}
++	/*
++	 * The chunk path names the whole buffer in one TRB, so the arena has to
++	 * be physically contiguous and not merely virtually.  Verify it instead
++	 * of assuming it: a split would have the controller write through one
++	 * address into pages that belong to something else.
++	 */
++	for (vm_size_t off = 0; off < UD_SIZE; off += PAGE_SIZE) {
++		ppnum_t pn = pmap_find_phys(kernel_pmap, (addr64_t)(ud.dma + off));
++		if (pn == 0 || ptoa_64(pn) != ud.dma_pa + off) {
++			printf("KEBAB USB: DMA arena is not contiguous at +0x%lx\n",
++			    (unsigned long)off);
++			return;
++		}
++	}
+ 	bzero((void *)ud.dma, UD_SIZE);
+ 	/* hand the whole arena to the device once, before anything else uses it */
+ 	ud_to_dev(0, UD_SIZE);

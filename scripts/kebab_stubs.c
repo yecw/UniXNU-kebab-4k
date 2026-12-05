@@ -71,6 +71,8 @@ __attribute__((weak)) _Bool kdp_serial_panic_reenter(void) { return 0; }
 __attribute__((weak)) int boot_log_export_put(unsigned int generation, unsigned int total,
     unsigned int offset, const void *data, unsigned int size)
 { (void)generation; (void)total; (void)offset; (void)data; (void)size; return 0; }
+/* Soft/alioth BootLog.c:545; A650 alioth_pcie references it. BootLog archive not linked yet. */
+__attribute__((weak)) int boot_log_flush_wait(void) { return 1; }
 /* Phase-1 temporary: the rest of the A650 publish/submit path's providers. The GOP
  * presenter would supply the scanout memory, the board probe the DCVS table, and the
  * kernel patch the pmap walk; the read-only probe touches none of them. */
@@ -95,9 +97,10 @@ __attribute__((weak)) void boot_diag_ls_reset(void) {}
  * (refs/alioth/package/LegacyDisplayProbe.cpp:1168, :1266), so the C symbols above do not
  * satisfy the mangled references. Same temporary status as the alioth board stubs. */
 extern int kebab_board_touch_probe_start(void) __asm__("__Z15touchProbeStartv");
-int kebab_board_touch_probe_start(void) { return 0; }
+__attribute__((weak)) int kebab_board_touch_probe_start(void) { return 0; }
+/* Weak: Adreno GpuProbe.cpp provides the real C++ native_gpu_probe when linked. */
 extern void kebab_board_gpu_probe(void) __asm__("_Z16native_gpu_probev");
-void kebab_board_gpu_probe(void) {}
+__attribute__((weak)) void kebab_board_gpu_probe(void) {}
 
 /*
  * Temporary board-adaptation stubs, second group: the remaining symbols of the alioth
@@ -125,6 +128,6 @@ volatile unsigned native_touch_ready, native_touch_ready_ms, native_touch_seq;
 volatile unsigned native_touch_stage_result, native_touch_stage_total, native_touch_stage_value;
 char native_touch_stage_name[32];
 volatile unsigned native_touch_tlmm_probe[3];
-void native_gpu_probe(void) {}
+__attribute__((weak)) void native_gpu_probe(void) {}
 void qcom_usb_debug_register_framebuffer(void *fb, unsigned long size) { (void)fb; (void)size; }
 unsigned long qcom_usb_debug_write(const void *data, unsigned long size) { (void)data; return size; }

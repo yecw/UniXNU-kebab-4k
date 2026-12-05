@@ -1,0 +1,1272 @@
+--- /dev/null
++++ b/bsd/dev/kebab_pmic_regs.h
+@@ -0,0 +1,22 @@
++/* PM8150 board register facts retained from kebab_spmi.c: vendor DT,
++ * qpnp-power-on.c and pinctrl-spmi-gpio.c. These are PMIC addresses, not VAs. */
++#ifndef _KEBAB_PMIC_REGS_H
++#define _KEBAB_PMIC_REGS_H
++#define KEBAB_SPMI_PON_SID      0u
++#define KEBAB_SPMI_PON_PPID     0x008u
++#define KEBAB_SPMI_PON_SUBTYPE  0x0805u
++#define KEBAB_SPMI_PON_SPARE    0x088fu
++#define KEBAB_SPMI_KEYS_PON_RT      0x0810u
++#define KEBAB_SPMI_KEYS_GPIO6_RT    0x0c510u
++#define KEBAB_SPMI_KEYS_GPIO7_RT    0x0c610u
++#define KEBAB_SPMI_KEYS_GPIO6_TYPE  0x0c504u
++#define KEBAB_SPMI_KEYS_GPIO6_MODE  0x0c540u
++#define KEBAB_SPMI_KEYS_GPIO6_PULL  0x0c542u
++#define KEBAB_SPMI_KEYS_GPIO6_EN    0x0c546u
++#define KEBAB_SPMI_KEYS_GPIO7_MODE  0x0c640u
++#define KEBAB_SPMI_KEYS_GPIO7_PULL  0x0c642u
++#define KEBAB_SPMI_KEYS_GPIO7_EN    0x0c646u
++#define KEBAB_SPMI_PON_REASON_MASK   0xfeu
++#define KEBAB_SPMI_PON_REASON_BOOTLOADER 0x02u
++#define KEBAB_SPMI_PON_REASON_FIELD  (KEBAB_SPMI_PON_REASON_BOOTLOADER << 1)
++#endif
+--- /dev/null
++++ b/bsd/dev/kebab_spmi_bus.h
+@@ -0,0 +1,64 @@
++#ifndef _KEBAB_SPMI_BUS_H
++#define _KEBAB_SPMI_BUS_H
++#include <sys/types.h>
++#include <stdbool.h>
++#ifdef __cplusplus
++extern "C" {
++#endif
++/* Resource order: core, observer, configuration, channel window (u64 pairs).
++ * No mapped addresses are exposed. Normal clients must serialize complete
++ * transactions; early/panic PON deliberately uses the bounded unlocked core. */
++struct kebab_spmi_bus_info {
++	uint64_t resources[8];
++	uint32_t version, ee, write_apid;
++	bool mapped, write_channel_mapped;
++};
++struct kebab_spmi_match {
++	uint32_t apid;
++	uint32_t ppid;
++	uint32_t map_raw;
++	uint32_t own_raw;
++	uint32_t write_ee;
++	uint32_t irq_owner;
++	uint32_t irq_ee;
++};
++
++#define KEBAB_SPMI_APID_MAX 512u
++#define KEBAB_SPMI_EE 0u /* board qcom,ee; never a mapped address */
++const char *
++kebab_spmi_family(uint32_t version);
++bool
++kebab_spmi_version_known(uint32_t version);
++uint32_t
++kebab_spmi_scan(uint32_t ppid, struct kebab_spmi_match *matches,
++    uint32_t max_matches);
++int
++kebab_spmi_reader(uint32_t ppid, uint32_t *apid_out);
++void
++kebab_spmi_reader_forget(uint32_t ppid);
++int
++kebab_spmi_obs_read_ex(uint32_t apid, uint32_t sid, uint32_t addr,
++    uint32_t attempt, bool verbose, bool quiet, uint8_t *value);
++int
++kebab_spmi_rw_write(uint32_t apid, uint32_t sid, uint32_t addr, uint8_t value);
++void
++kebab_spmi_match_line(const struct kebab_spmi_match *m);
++void kebab_spmi_bus_lock(void);
++void kebab_spmi_bus_unlock(void);
++bool kebab_spmi_bus_ready(void);
++uint32_t kebab_spmi_bus_version(void);
++uint32_t kebab_spmi_bus_read_version(void);
++uint32_t kebab_spmi_bus_next_attempt(void);
++bool kebab_spmi_bus_verbose(void);
++void kebab_spmi_bus_set_verbose(bool verbose);
++uint32_t kebab_spmi_bus_mapping(uint32_t apid);
++uint64_t kebab_spmi_bus_channel_physical(uint32_t apid);
++void kebab_spmi_bus_get_info(struct kebab_spmi_bus_info *info);
++bool
++kebab_spmi_bus_init(void);
++void
++kebab_spmi_bus_prepare_write(uint32_t apid);
++#ifdef __cplusplus
++}
++#endif
++#endif
+--- /dev/null
++++ b/bsd/dev/kebab_spmi_bus_private.h
+@@ -0,0 +1,123 @@
++/* Arbiter implementation only; not a PMIC client interface. */
++#ifndef _KEBAB_SPMI_BUS_PRIVATE_H
++#define _KEBAB_SPMI_BUS_PRIVATE_H
++/* ------------------------------------------------------------ board facts */
++
++#define KEBAB_SPMI_CORE_PA      0x0c440000u
++#define KEBAB_SPMI_CORE_SIZE    0x00001100u
++#define KEBAB_SPMI_OBSRV_PA     0x0e600000u
++#define KEBAB_SPMI_OBSRV_SIZE   0x00100000u
++#define KEBAB_SPMI_CNFG_PA      0x0c40a000u
++#define KEBAB_SPMI_CNFG_SIZE    0x00026000u
++/* The whole read/write window is 32 MiB; only one APID's slice is mapped. */
++#define KEBAB_SPMI_CHNLS_PA     0x0c600000u
++#define KEBAB_SPMI_CHNLS_SIZE   0x02000000u
++#define KEBAB_SPMI_CHNL_SLICE   0x00001000u
++
++#define KEBAB_SPMI_EE           0u
++#define KEBAB_SPMI_CHANNEL      0u      /* qcom,channel; not used for reads */
++
++/* ---------------------------------------------------------- v5 register map */
++
++#define KEBAB_SPMI_VERSION      0x0000u
++#define KEBAB_SPMI_APID_MAP     0x0900u
++#define KEBAB_SPMI_APID_MAX     512u    /* PMIC_ARB_MAX_PERIPHS */
++#define KEBAB_SPMI_OWNERSHIP    0x0700u
++
++#define KEBAB_SPMI_CMD          0x0000u
++#define KEBAB_SPMI_STATUS       0x0008u
++#define KEBAB_SPMI_WDATA0       0x0010u
++#define KEBAB_SPMI_RDATA0       0x0018u
++
++#define KEBAB_SPMI_STATUS_DONE      (1u << 0)
++#define KEBAB_SPMI_STATUS_FAILURE   (1u << 1)
++#define KEBAB_SPMI_STATUS_DENIED    (1u << 2)
++#define KEBAB_SPMI_STATUS_DROPPED   (1u << 3)
++
++#define KEBAB_SPMI_OP_READ      15u     /* PMIC_ARB_OP_READ */
++#define KEBAB_SPMI_OP_WRITEL    0u      /* PMIC_ARB_OP_EXT_WRITEL */
++
++/* One poll per microsecond for a millisecond, like PMIC_ARB_TIMEOUT_US. */
++#define KEBAB_SPMI_TIMEOUT_US   1000u
++
++/* PM8150 PON, SID 0: PPID is (sid << 8) | (addr >> 8). */
++#define KEBAB_SPMI_PON_SID      0u
++#define KEBAB_SPMI_PON_PPID     0x008u
++#define KEBAB_SPMI_PON_SUBTYPE  0x0805u
++#define KEBAB_SPMI_PON_SPARE    0x088fu
++
++/*
++ * The PM8150 key sources read by bsd/dev/kebab_keys.c.  Power is the PON's
++ * real-time status at 0x0810 (base 0x0800 + 0x10).  The volume keys are
++ * PM8150 GPIO6 and GPIO7, whose pages start at 0x0c500 and 0x0c600
++ * (0x0c000 + (n - 1) * 0x100); each page's real-time status is +0x10 and its
++ * type register is +0x04.  The type byte is part of every sample so an
++ * all-zero bus read cannot be mistaken for both active-low volume keys.
++ *
++ * Vendor evidence is in package/KebabKeys.h and docs/BRING-UP-STATE.md
++ * section 71: pm8150.dtsi, kona-pmic-overlay.dtsi, kebab-oem.dtsi,
++ * qpnp-power-on.c and pinctrl-spmi-gpio.c.
++ */
++#define KEBAB_SPMI_KEYS_PON_RT      0x0810u
++#define KEBAB_SPMI_KEYS_GPIO6_RT    0x0c510u
++#define KEBAB_SPMI_KEYS_GPIO7_RT    0x0c610u
++#define KEBAB_SPMI_KEYS_GPIO6_TYPE  0x0c504u
++
++/*
++ * The pin setup of the same two pages, read once at start-up: mode 0x40,
++ * pull 0x42, enable 0x46 (pinctrl-spmi-gpio.c).  The vendor state is an
++ * enabled input with a pull-up; this kernel never writes the PMIC, so the
++ * keys driver reports the registers and withholds a key whose pin is not
++ * configured that way.
++ */
++#define KEBAB_SPMI_KEYS_GPIO6_MODE  0x0c540u
++#define KEBAB_SPMI_KEYS_GPIO6_PULL  0x0c542u
++#define KEBAB_SPMI_KEYS_GPIO6_EN    0x0c546u
++#define KEBAB_SPMI_KEYS_GPIO7_MODE  0x0c640u
++#define KEBAB_SPMI_KEYS_GPIO7_PULL  0x0c642u
++#define KEBAB_SPMI_KEYS_GPIO7_EN    0x0c646u
++
++/* qpnp_pon_set_restart_reason(), Gen2 layout. */
++#define KEBAB_SPMI_PON_REASON_MASK   0xfeu
++#define KEBAB_SPMI_PON_REASON_BOOTLOADER 0x02u
++#define KEBAB_SPMI_PON_REASON_FIELD  (KEBAB_SPMI_PON_REASON_BOOTLOADER << 1)
++
++/*
++ * A PPID that belongs to the AP block rather than to a PMIC, used as a
++ * negative control for the mapping walk.  No PMIC on this board has SID 0x0F,
++ * so PPID 0xF00 must not resolve; if it does, the walk is reading something
++ * other than the mapping table and none of its answers are trustworthy.
++ */
++#define KEBAB_SPMI_NEGATIVE_PPID 0xf00u
++
++/* A PPID-to-observer-APID answer kept across polls (see kebab_spmi_reader). */
++struct kebab_spmi_reader {
++	uint32_t ppid;
++	uint32_t apid;
++	bool     valid;
++};
++
++#define KEBAB_SPMI_READERS      4u
++
++struct kebab_spmi_bus_state {
++	vm_offset_t core;
++	vm_offset_t obsrvr;
++	vm_offset_t cnfg;
++	vm_offset_t chnl;              /* one 4 KiB read/write channel slice */
++	uint32_t    version;           /* arbiter version read once in init */
++	uint32_t    chnl_apid;
++	uint32_t    read_attempt;
++	bool        mapped;
++	bool        attempted;
++	bool        verbose;            /* kebab_pon_verbose: raw register traffic */
++	bool        chnl_mapped;
++	struct kebab_spmi_reader readers[KEBAB_SPMI_READERS];
++};
++
++#define spmi kebab_spmi_bus
++
++
++
++
++
++#endif
+--- /dev/null
++++ b/bsd/dev/kebab_spmi_clients.h
+@@ -0,0 +1,58 @@
++#ifndef _KEBAB_SPMI_CLIENTS_H
++#define _KEBAB_SPMI_CLIENTS_H
++#include <sys/types.h>
++#include <stdbool.h>
++#ifdef __cplusplus
++extern "C" {
++#endif
++/* Keep legacy entry points. _locked rail read is internal to the serialized
++ * board power sequence. Panic may call only the original unlocked PON core. */
++void kebab_spmi_init(void);
++void
++kebab_spmi_report(void);
++bool
++kebab_spmi_pon_writes_enabled(void);
++int
++kebab_spmi_pon_reason_write(void);
++void
++kebab_spmi_pon_report(void);
++int
++kebab_spmi_pon_reason_write_normal(void);
++void
++kebab_spmi_test_panic_lock(void);
++void
++kebab_spmi_pon_prepare(void);
++int
++kebab_spmi_keys_sample(uint8_t raw[4]);
++int
++kebab_spmi_keys_config(uint8_t gpio6[3], uint8_t gpio7[3]);
++int
++kebab_spmi_rail_enable_read_locked(const char *rail, const char *peripheral,
++    uint8_t *out);
++void
++kebab_spmi_power_report(void);
++bool
++kebab_spmi_vrm_writes_enabled(void);
++void
++kebab_spmi_vrm_init(void);
++void
++kebab_tcs_report(void);
++int
++kebab_spmi_vrm_enable(const char *rail);
++int
++kebab_spmi_vrm_boot_power(void);
++void
++kebab_rpmh_report(void);
++/* Native-only status contracts; never copied as a userspace wire structure. */
++struct kebab_rpmh_info {
++	uint64_t resources[4]; /* RSC, command DB, each address/length pair */
++	uint32_t irq_status, command_status, phase;
++	bool mapped, writes_enabled;
++};
++int kebab_spmi_pon_state(uint8_t state[2]);
++void kebab_rpmh_get_info(struct kebab_rpmh_info *info);
++int kebab_rpmh_read_status(struct kebab_rpmh_info *info);
++#ifdef __cplusplus
++}
++#endif
++#endif
+--- /dev/null
++++ b/bsd/dev/kebab_spmi_bus.c
+@@ -0,0 +1,511 @@
++/*
++ * SM8250 PMIC arbiter: resource mapping, APID/PPID lookup and bounded transfers.
++ * Extracted unchanged from kebab_spmi.c in A1a. Boot preparation maps resources;
++ * panic FASTBOOT uses only already mapped state, barriers and bounded polling.
++ */
++/* Soft 4k: KEBAB is defined by BCM2837.h via pexpert (Soft MACHINE_CONFIG=KEBAB
++ * used -DKEBAB). Match Soft usb-console's include-before-guard pattern. */
++#include <pexpert/pexpert.h>
++
++#if defined(KEBAB)
++#include <sys/param.h>
++#include <sys/systm.h>
++#include <kern/clock.h>
++#include <mach/boolean.h>
++#include "kebab_spmi_bus.h"
++#include "kebab_spmi_clients.h"
++#include "kebab_spmi_bus_private.h"
++#include <kern/locks.h>
++extern vm_offset_t ml_io_map(vm_offset_t phys_addr, vm_size_t size);
++
++static LCK_GRP_DECLARE(kebab_spmi_normal_group, "kebab_spmi_normal");
++static LCK_MTX_DECLARE(kebab_spmi_normal_lock, &kebab_spmi_normal_group);
++
++static struct kebab_spmi_bus_state kebab_spmi_bus;
++static uint32_t kebab_spmi_nonzero;
++
++static uint32_t
++kebab_spmi_rd(vm_offset_t base, uint32_t offset)
++{
++	uint32_t value = *(volatile uint32_t *)(base + offset);
++
++	/* Device memory: finish the read before its result is used. */
++	__asm__ volatile ("dmb sy" ::: "memory");
++	return value;
++}
++
++static void
++kebab_spmi_wr(vm_offset_t base, uint32_t offset, uint32_t value)
++{
++	*(volatile uint32_t *)(base + offset) = value;
++	/* The command must reach the arbiter before the status is polled. */
++	__asm__ volatile ("dsb sy" ::: "memory");
++}
++
++const char *
++kebab_spmi_family(uint32_t version)
++{
++	if (version >= 0x50000000u) {
++		return "v5";
++	}
++	if (version >= 0x30000000u) {
++		return "v3/v4";
++	}
++	if (version >= 0x20010000u) {
++		return "v2";
++	}
++	return "v1";
++}
++
++bool
++kebab_spmi_version_known(uint32_t version)
++{
++	if (version == 0u || version == 0xffffffffu) {
++		return false;
++	}
++	return true;
++}
++
++uint32_t
++kebab_spmi_scan(uint32_t ppid, struct kebab_spmi_match *matches,
++    uint32_t max_matches)
++{
++	uint32_t entries, apid, found = 0;
++
++	if ((KEBAB_SPMI_CORE_SIZE - KEBAB_SPMI_APID_MAP) / 4u < KEBAB_SPMI_APID_MAX) {
++		entries = (KEBAB_SPMI_CORE_SIZE - KEBAB_SPMI_APID_MAP) / 4u;
++	} else {
++		entries = KEBAB_SPMI_APID_MAX;
++	}
++	kebab_spmi_nonzero = 0;
++
++	for (apid = 0; apid < entries; apid++) {
++		uint32_t map_offset = KEBAB_SPMI_APID_MAP + 4u * apid;
++		uint32_t own_offset = KEBAB_SPMI_OWNERSHIP + 4u * apid;
++		uint32_t map, own, this_ppid, write_ee, irq_owner, irq_ee;
++		bool match;
++
++		if (map_offset + 4u > KEBAB_SPMI_CORE_SIZE) {
++			break;
++		}
++		map = kebab_spmi_rd(spmi.core, map_offset);
++		if (map == 0) {
++			continue;
++		}
++		if (own_offset + 4u > KEBAB_SPMI_CNFG_SIZE) {
++			printf("KEBAB SPMI: APID 0x%03x ownership offset 0x%x is outside cnfg (0x%x); stopping\n",
++			    apid, own_offset, KEBAB_SPMI_CNFG_SIZE);
++			break;
++		}
++		kebab_spmi_nonzero++;
++		own = kebab_spmi_rd(spmi.cnfg, own_offset);
++
++		this_ppid = (map >> 8) & 0xfffu;
++		irq_owner = (map >> 24) & 1u;
++		write_ee = own & 0x7u;
++		irq_ee = irq_owner ? write_ee : 0xffu;
++		match = this_ppid == ppid;
++
++		if (match) {
++			if (found < max_matches) {
++				matches[found].apid = apid;
++				matches[found].ppid = this_ppid;
++				matches[found].map_raw = map;
++				matches[found].own_raw = own;
++				matches[found].write_ee = write_ee;
++				matches[found].irq_owner = irq_owner;
++				matches[found].irq_ee = irq_ee;
++			}
++			found++;
++		}
++	}
++
++	return found;
++}
++
++int
++kebab_spmi_reader(uint32_t ppid, uint32_t *apid_out)
++{
++	struct kebab_spmi_match matches[4];
++	struct kebab_spmi_reader *slot = NULL;
++	uint32_t count, i, chosen = 0;
++	bool owned = false;
++
++	for (i = 0; i < KEBAB_SPMI_READERS; i++) {
++		if (spmi.readers[i].valid && spmi.readers[i].ppid == ppid) {
++			*apid_out = spmi.readers[i].apid;
++			return 0;
++		}
++		if (slot == NULL && !spmi.readers[i].valid) {
++			slot = &spmi.readers[i];
++		}
++	}
++	if (slot == NULL) {
++		/* Only three PPIDs are used; recycle the first slot if one leaks. */
++		slot = &spmi.readers[0];
++	}
++
++	count = kebab_spmi_scan(ppid, matches, 4);
++	if (count == 0) {
++		return -1;
++	}
++	for (i = 0; i < count && i < 4; i++) {
++		if (matches[i].write_ee == KEBAB_SPMI_EE) {
++			chosen = matches[i].apid;
++			owned = true;
++			break;
++		}
++	}
++	if (!owned) {
++		chosen = matches[0].apid;
++	}
++	slot->ppid = ppid;
++	slot->apid = chosen;
++	slot->valid = true;
++	printf("KEBAB SPMI: key source PPID 0x%03x -> observer APID 0x%03x%s\n",
++	    ppid, chosen, owned ? " (owned by this EE)" : " (first mapping)");
++	*apid_out = chosen;
++	return 0;
++}
++
++void
++kebab_spmi_reader_forget(uint32_t ppid)
++{
++	uint32_t i;
++
++	for (i = 0; i < KEBAB_SPMI_READERS; i++) {
++		if (spmi.readers[i].valid && spmi.readers[i].ppid == ppid) {
++			spmi.readers[i].valid = false;
++		}
++	}
++}
++
++int
++kebab_spmi_obs_read_ex(uint32_t apid, uint32_t sid, uint32_t addr,
++    uint32_t attempt, bool verbose, bool quiet, uint8_t *value)
++{
++	uint32_t ppid = (sid << 8) | (addr >> 8);
++	uint32_t map, map_ppid, offset, cmd, status = 0;
++	uint32_t polls;
++
++	if (apid >= KEBAB_SPMI_APID_MAX) {
++		printf("KEBAB SPMI: APID 0x%x is out of range (max 0x%x); no read issued\n",
++		    apid, KEBAB_SPMI_APID_MAX - 1u);
++		return -1;
++	}
++	offset = KEBAB_SPMI_EE * 0x10000u + apid * 0x80u;
++	if (offset + 0x20u > KEBAB_SPMI_OBSRV_SIZE) {
++		printf("KEBAB SPMI: observer offset 0x%x is outside obsrvr (0x%x); no read issued\n",
++		    offset, KEBAB_SPMI_OBSRV_SIZE);
++		return -1;
++	}
++	map = kebab_spmi_rd(spmi.core, KEBAB_SPMI_APID_MAP + 4u * apid);
++	map_ppid = (map >> 8) & 0xfffu;
++	if (map == 0 || map_ppid != ppid) {
++		printf("KEBAB SPMI: APID 0x%03x maps PPID 0x%03x, not PPID 0x%03x; refusing the read\n",
++		    apid, map_ppid, ppid);
++		return -1;
++	}
++
++	cmd = (KEBAB_SPMI_OP_READ << 27) | ((addr & 0xffu) << 4);
++	kebab_spmi_wr(spmi.obsrvr, offset + KEBAB_SPMI_CMD, cmd);
++
++	for (polls = 0; polls < KEBAB_SPMI_TIMEOUT_US; polls++) {
++		status = kebab_spmi_rd(spmi.obsrvr, offset + KEBAB_SPMI_STATUS);
++		if (status & KEBAB_SPMI_STATUS_DONE) {
++			break;
++		}
++		delay(1);
++	}
++	if (!(status & KEBAB_SPMI_STATUS_DONE)) {
++		if (!quiet) {
++			printf("KEBAB SPMI: REG 0x%04x read %u TIMEOUT after %u us: cmd 0x%08x status 0x%08x\n",
++			    addr, attempt, KEBAB_SPMI_TIMEOUT_US, cmd, status);
++		}
++		return -1;
++	}
++	if (status & (KEBAB_SPMI_STATUS_FAILURE | KEBAB_SPMI_STATUS_DENIED |
++	    KEBAB_SPMI_STATUS_DROPPED)) {
++		if (!quiet) {
++			printf("KEBAB SPMI: REG 0x%04x read %u FAILED: cmd 0x%08x status 0x%08x%s%s%s\n",
++			    addr, attempt, cmd, status,
++			    (status & KEBAB_SPMI_STATUS_FAILURE) ? " FAILURE" : "",
++			    (status & KEBAB_SPMI_STATUS_DENIED) ? " DENIED" : "",
++			    (status & KEBAB_SPMI_STATUS_DROPPED) ? " DROPPED" : "");
++		}
++		return -1;
++	}
++	*value = (uint8_t)(kebab_spmi_rd(spmi.obsrvr, offset + KEBAB_SPMI_RDATA0) & 0xffu);
++	if (verbose) {
++		printf("KEBAB SPMI: REG 0x%04x read %u: APID 0x%03x obsrvr+0x%x cmd 0x%08x status 0x%08x -> 0x%02x\n",
++		    addr, attempt, apid, offset, cmd, status, *value);
++	}
++	return 0;
++}
++
++int
++kebab_spmi_rw_write(uint32_t apid, uint32_t sid, uint32_t addr, uint8_t value)
++{
++	uint32_t ppid = (sid << 8) | (addr >> 8);
++	uint32_t map, map_ppid, own, write_ee, cmd, status = 0, polls;
++
++	if (!spmi.chnl_mapped || spmi.chnl == 0 || spmi.chnl_apid != apid) {
++		printf("KEBAB SPMI: read/write channel for APID 0x%03x is not the mapped slice (mapped APID 0x%03x); no write issued\n",
++		    apid, spmi.chnl_apid);
++		return -1;
++	}
++	map = kebab_spmi_rd(spmi.core, KEBAB_SPMI_APID_MAP + 4u * apid);
++	map_ppid = (map >> 8) & 0xfffu;
++	own = kebab_spmi_rd(spmi.cnfg, KEBAB_SPMI_OWNERSHIP + 4u * apid);
++	write_ee = own & 0x7u;
++	if (map == 0 || map_ppid != ppid || write_ee != KEBAB_SPMI_EE) {
++		printf("KEBAB SPMI: APID 0x%03x maps PPID 0x%03x write_ee 0x%x; refusing the write to 0x%04x (need PPID 0x%03x write_ee 0x%x)\n",
++		    apid, map_ppid, write_ee, addr, ppid, KEBAB_SPMI_EE);
++		return -1;
++	}
++
++	cmd = (KEBAB_SPMI_OP_WRITEL << 27) | ((addr & 0xffu) << 4);
++	if (spmi.verbose) {
++		printf("KEBAB SPMI: write REG 0x%04x: APID 0x%03x chnls-slice+0x%03x cmd 0x%08x wdata 0x%02x\n",
++		    addr, apid, 0x10000u * apid, cmd, value);
++	}
++	kebab_spmi_wr(spmi.chnl, KEBAB_SPMI_WDATA0, value);
++	kebab_spmi_wr(spmi.chnl, KEBAB_SPMI_CMD, cmd);
++
++	for (polls = 0; polls < KEBAB_SPMI_TIMEOUT_US; polls++) {
++		status = kebab_spmi_rd(spmi.chnl, KEBAB_SPMI_STATUS);
++		if (status & KEBAB_SPMI_STATUS_DONE) {
++			break;
++		}
++		delay(1);
++	}
++	if (!(status & KEBAB_SPMI_STATUS_DONE)) {
++		printf("KEBAB SPMI: REG 0x%04x write TIMEOUT after %u us: cmd 0x%08x status 0x%08x\n",
++		    addr, KEBAB_SPMI_TIMEOUT_US, cmd, status);
++		return -1;
++	}
++	if (status & (KEBAB_SPMI_STATUS_FAILURE | KEBAB_SPMI_STATUS_DENIED |
++	    KEBAB_SPMI_STATUS_DROPPED)) {
++		printf("KEBAB SPMI: REG 0x%04x write FAILED: cmd 0x%08x status 0x%08x%s%s%s\n",
++		    addr, cmd, status,
++		    (status & KEBAB_SPMI_STATUS_FAILURE) ? " FAILURE" : "",
++		    (status & KEBAB_SPMI_STATUS_DENIED) ? " DENIED" : "",
++		    (status & KEBAB_SPMI_STATUS_DROPPED) ? " DROPPED" : "");
++		return -1;
++	}
++	if (spmi.verbose) {
++		printf("KEBAB SPMI: write REG 0x%04x status 0x%08x DONE\n", addr, status);
++	}
++	return 0;
++}
++
++static void
++kebab_spmi_bus_map_arbiter(void)
++{
++	spmi.core = ml_io_map(KEBAB_SPMI_CORE_PA, KEBAB_SPMI_CORE_SIZE);
++	spmi.obsrvr = ml_io_map(KEBAB_SPMI_OBSRV_PA, KEBAB_SPMI_OBSRV_SIZE);
++	spmi.cnfg = ml_io_map(KEBAB_SPMI_CNFG_PA, KEBAB_SPMI_CNFG_SIZE);
++}
++
++static vm_offset_t
++kebab_spmi_bus_map_channel(uint32_t apid)
++{
++	vm_offset_t slice = KEBAB_SPMI_CHNLS_PA + 0x10000u * apid;
++	return ml_io_map(slice, KEBAB_SPMI_CHNL_SLICE);
++}
++
++
++/*
++ * The vendor driver selects the layout by threshold, not by an exact value:
++ * v1 below 0x20010000, v2 below 0x30000000, v3/v4 below 0x50000000, v5 at or
++ * above it.  Only v5's mapping table and observer arithmetic are implemented
++ * here; anything else is reported as identified but unsupported.
++ */
++
++
++/*
++ * A register that reads back as all-zeroes or all-ones is not a version this
++ * driver can identify: 0xFFFFFFFF would otherwise satisfy the v5 threshold
++ * and send the walk into an unclocked or absent block.  Fail closed.
++ */
++
++
++/* -------------------------------------------------------------- mapping walk */
++
++/*
++ * Walk the v5 APID table for one PPID.  Up to max matches are returned with
++ * their raw mapping and ownership registers; the caller prints them.  The
++ * total number of non-zero mapping registers seen is left in the file-scope
++ * kebab_spmi_nonzero, and the return value is the full match count even when
++ * it exceeds max_matches, so the report can state how much it covered.
++ *
++ * No per-entry table is printed: one SPMI? report has to fit the console log
++ * ring (16 KiB), and a full dump of the populated APIDs does not.  The three
++ * numbers the report prints (entries scanned, non-zero mappings, matches) are
++ * what make a short capture distinguishable from a truncated one.
++ *
++ * The loop bound comes from the "core" resource size, exactly as the vendor
++ * driver bounds pmic_arb_read_apid_map_v5(); the ownership read is bounded by
++ * the "cnfg" resource size.  No register outside those resources is touched.
++ */
++
++
++void
++kebab_spmi_match_line(const struct kebab_spmi_match *m)
++{
++	printf("KEBAB SPMI: PPID 0x%03x APID 0x%03x map[core+0x%03x]=0x%08x own[cnfg+0x%03x]=0x%08x -> write_ee 0x%x irq_owner %u irq_ee 0x%x%s\n",
++	    m->ppid, m->apid, KEBAB_SPMI_APID_MAP + 4u * m->apid, m->map_raw,
++	    KEBAB_SPMI_OWNERSHIP + 4u * m->apid, m->own_raw, m->write_ee,
++	    m->irq_owner, m->irq_ee,
++	    m->write_ee == KEBAB_SPMI_EE ? " (owned by this EE)" : "");
++}
++
++static void
++kebab_spmi_report_unserialized(void)
++{
++	struct kebab_spmi_match matches[8];
++	uint32_t version, count, total, i, entries;
++
++	if (!spmi.mapped) {
++		printf("KEBAB SPMI: SPMI-1 FAIL: the arbiter registers are not mapped\n");
++		return;
++	}
++
++	printf("KEBAB SPMI: === SPMI-1: arbiter version ===\n");
++	version = kebab_spmi_rd(spmi.core, KEBAB_SPMI_VERSION);
++	printf("KEBAB SPMI: core 0x%08x+0x%x mapped; core+0x0000 = 0x%08x\n",
++	    KEBAB_SPMI_CORE_PA, KEBAB_SPMI_CORE_SIZE, version);
++	if (!kebab_spmi_version_known(version)) {
++		printf("KEBAB SPMI: SPMI-1 FAIL: 0x%08x is not a recognised arbiter version (dead or unclocked block); stopping\n",
++		    version);
++		return;
++	}
++	printf("KEBAB SPMI: version family %s\n", kebab_spmi_family(version));
++	if (version < 0x50000000u) {
++		printf("KEBAB SPMI: SPMI-1 PASS: the version was read and identified\n");
++		printf("KEBAB SPMI: SPMI-2 NOT RUN: the v5 APID table at core+0x900 and the v5 observer arithmetic do not apply to %s; stopping\n",
++		    kebab_spmi_family(version));
++		return;
++	}
++	printf("KEBAB SPMI: SPMI-1 PASS\n");
++
++	printf("KEBAB SPMI: === SPMI-2: PPID 0x%03x -> APID ===\n", KEBAB_SPMI_PON_PPID);
++	entries = (KEBAB_SPMI_CORE_SIZE - KEBAB_SPMI_APID_MAP) / 4u;
++	if (entries > KEBAB_SPMI_APID_MAX) {
++		entries = KEBAB_SPMI_APID_MAX;
++	}
++	printf("KEBAB SPMI: scan APID 0x000..0x%03x: core+0x%03x + 4*apid, %u entries bounded by core size 0x%x\n",
++	    entries - 1u, KEBAB_SPMI_APID_MAP, entries, KEBAB_SPMI_CORE_SIZE);
++
++	/* Negative control first: a PPID that cannot exist must not resolve. */
++	count = kebab_spmi_scan(KEBAB_SPMI_NEGATIVE_PPID, matches, 8);
++	printf("KEBAB SPMI: negative control PPID 0x%03x -> %u APID(s)%s\n",
++	    KEBAB_SPMI_NEGATIVE_PPID, count, count == 0 ? " (expected 0)" : " (UNEXPECTED)");
++	if (count != 0) {
++		printf("KEBAB SPMI: SPMI-2 FAIL: the mapping walk resolved a PPID that cannot exist; its answers are not trustworthy\n");
++		return;
++	}
++
++	count = kebab_spmi_scan(KEBAB_SPMI_PON_PPID, matches, 8);
++	total = count;
++	printf("KEBAB SPMI: scanned %u entries: %u non-zero mapping(s), %u map PPID 0x%03x\n",
++	    entries, kebab_spmi_nonzero, count, KEBAB_SPMI_PON_PPID);
++	if (count == 0) {
++		printf("KEBAB SPMI: SPMI-2 FAIL: no APID maps PPID 0x%03x\n",
++		    KEBAB_SPMI_PON_PPID);
++		return;
++	}
++	if (count > 8) {
++		printf("KEBAB SPMI: %u matches, only the first 8 are listed; the count is complete\n",
++		    count);
++		count = 8;
++	}
++	for (i = 0; i < count; i++) {
++		kebab_spmi_match_line(&matches[i]);
++	}
++	printf("KEBAB SPMI: SPMI-2 PASS: %u APID(s) map PPID 0x%03x\n", total,
++	    KEBAB_SPMI_PON_PPID);
++}
++
++void
++kebab_spmi_report(void)
++{
++	lck_mtx_lock(&kebab_spmi_normal_lock);
++	kebab_spmi_report_unserialized();
++	lck_mtx_unlock(&kebab_spmi_normal_lock);
++}
++
++
++void kebab_spmi_bus_lock(void) { lck_mtx_lock(&kebab_spmi_normal_lock); }
++void kebab_spmi_bus_unlock(void) { lck_mtx_unlock(&kebab_spmi_normal_lock); }
++bool kebab_spmi_bus_ready(void) { return spmi.mapped; }
++uint32_t kebab_spmi_bus_version(void) { return spmi.version; }
++uint32_t kebab_spmi_bus_read_version(void) { return kebab_spmi_rd(spmi.core, KEBAB_SPMI_VERSION); }
++uint32_t kebab_spmi_bus_next_attempt(void) { return ++spmi.read_attempt; }
++bool kebab_spmi_bus_verbose(void) { return spmi.verbose; }
++void kebab_spmi_bus_set_verbose(bool verbose) { spmi.verbose = verbose; }
++uint32_t kebab_spmi_bus_mapping(uint32_t apid)
++{
++	return apid < KEBAB_SPMI_APID_MAX ?
++	       kebab_spmi_rd(spmi.core, KEBAB_SPMI_APID_MAP + 4u * apid) : 0;
++}
++uint64_t kebab_spmi_bus_channel_physical(uint32_t apid)
++{
++	return KEBAB_SPMI_CHNLS_PA + 0x10000u * apid;
++}
++void kebab_spmi_bus_get_info(struct kebab_spmi_bus_info *info)
++{
++	if (info == NULL) { return; }
++	*info = (struct kebab_spmi_bus_info) {
++		.resources = { KEBAB_SPMI_CORE_PA, KEBAB_SPMI_CORE_SIZE,
++		    KEBAB_SPMI_OBSRV_PA, KEBAB_SPMI_OBSRV_SIZE,
++		    KEBAB_SPMI_CNFG_PA, KEBAB_SPMI_CNFG_SIZE,
++		    KEBAB_SPMI_CHNLS_PA, KEBAB_SPMI_CHNLS_SIZE },
++		.version = spmi.version, .ee = KEBAB_SPMI_EE,
++		.mapped = spmi.mapped, .write_channel_mapped = spmi.chnl_mapped,
++		.write_apid = spmi.chnl_apid,
++	};
++}
++
++bool
++kebab_spmi_bus_init(void)
++{
++	if (spmi.attempted) { return spmi.mapped; }
++	spmi.attempted = true;
++	kebab_spmi_bus_map_arbiter();
++	if (spmi.core == 0 || spmi.obsrvr == 0 || spmi.cnfg == 0) {
++		printf("KEBAB SPMI: cannot map the arbiter (core 0x%x obsrvr 0x%x cnfg 0x%x); SPMI? will report the failure\n",
++		    KEBAB_SPMI_CORE_PA, KEBAB_SPMI_OBSRV_PA, KEBAB_SPMI_CNFG_PA);
++		return false;
++	}
++	spmi.mapped = true;
++
++	uint32_t version = kebab_spmi_rd(spmi.core, KEBAB_SPMI_VERSION);
++	spmi.version = version;
++	printf("KEBAB SPMI: arbiter core 0x%08x+0x%x obsrvr 0x%08x+0x%x cnfg 0x%08x+0x%x (ee %u channel %u)\n",
++	    KEBAB_SPMI_CORE_PA, KEBAB_SPMI_CORE_SIZE, KEBAB_SPMI_OBSRV_PA,
++	    KEBAB_SPMI_OBSRV_SIZE, KEBAB_SPMI_CNFG_PA, KEBAB_SPMI_CNFG_SIZE,
++	    KEBAB_SPMI_EE, KEBAB_SPMI_CHANNEL);
++	printf("KEBAB SPMI: version core+0x0000 = 0x%08x (%s); intr 0x%08x not mapped\n",
++	    version, kebab_spmi_version_known(version) ? kebab_spmi_family(version) : "unrecognised",
++	    0x0e700000u);
++	return true;
++}
++
++void
++kebab_spmi_bus_prepare_write(uint32_t apid)
++{
++	vm_offset_t slice = KEBAB_SPMI_CHNLS_PA + 0x10000u * apid;
++	spmi.chnl = kebab_spmi_bus_map_channel(apid);
++	if (spmi.chnl != 0) {
++		spmi.chnl_apid = apid;
++		spmi.chnl_mapped = true;
++		printf("KEBAB SPMI: write path ready: APID 0x%03x, 4 KiB chnls slice 0x%08lx mapped\n",
++		    apid, (unsigned long)slice);
++	} else {
++		printf("KEBAB SPMI: cannot map the chnls slice 0x%08lx; the write path will refuse\n",
++		    (unsigned long)slice);
++	}
++}
++
++#endif /* KEBAB */
+--- /dev/null
++++ b/bsd/dev/kebab_spmi_pon.c
+@@ -0,0 +1,392 @@
++/* PM8150 PON policy and restart reason; panic core stays lock-free. */
++/* Soft 4k: KEBAB is defined by BCM2837.h via pexpert (Soft MACHINE_CONFIG=KEBAB
++ * used -DKEBAB). Match Soft usb-console's include-before-guard pattern. */
++#include <pexpert/pexpert.h>
++
++#if defined(KEBAB)
++#include <sys/param.h>
++#include <sys/systm.h>
++#include <kern/clock.h>
++#include <mach/boolean.h>
++#include <pexpert/pexpert.h>
++#include "kebab_spmi_bus.h"
++#include "kebab_spmi_clients.h"
++#include "kebab_pmic_regs.h"
++
++static struct { bool write_gate, write_gate_parsed, verbose; } pon;
++
++/* ---------------------------------------------------------------- helpers */
++
++
++/*
++ * One gate for every PMIC write in this file.  Parsed once, in kebab_spmi_init()
++ * at boot, so a command running from the panic loop only reads a boolean.
++ * Default off: an unmodified boot never writes a PMIC register.
++ */
++bool
++kebab_spmi_pon_writes_enabled(void)
++{
++	uint32_t enabled = 0, verbose = 0;
++
++	if (!pon.write_gate_parsed) {
++		pon.write_gate_parsed = true;
++		pon.write_gate = PE_parse_boot_argn("kebab_pon_write", &enabled,
++		    sizeof(enabled)) && enabled != 0;
++		pon.verbose = PE_parse_boot_argn("kebab_pon_verbose", &verbose,
++		    sizeof(verbose)) && verbose != 0;
++		kebab_spmi_bus_set_verbose(pon.verbose);
++		printf("KEBAB SPMI: kebab_pon_write=%u: PMIC writes %s",
++		    enabled, pon.write_gate ? "ENABLED" : "disabled (default)");
++		if (pon.verbose) {
++			printf(", kebab_pon_verbose=1: raw register traffic shown");
++		}
++		printf("\n");
++	}
++	return pon.write_gate;
++}
++
++/*
++ * The APID the local EE may write the PON block through.  Several APIDs can
++ * map PPID 0x008 (one per execution environment); only the one whose
++ * ownership register says write_ee == this EE is usable, which is the same
++ * test pmic_arb_offset_v5() applies to a read/write channel.  Refusing here
++ * keeps every later write from being a permission experiment.
++ */
++static int
++kebab_spmi_pon_apid(uint32_t *apid_out)
++{
++	struct kebab_spmi_match matches[8];
++	uint32_t count, i;
++
++	count = kebab_spmi_scan(KEBAB_SPMI_PON_PPID, matches, 8);
++	if (count == 0) {
++		printf("KEBAB SPMI: no APID maps PPID 0x%03x; no PON write is possible\n",
++		    KEBAB_SPMI_PON_PPID);
++		return -1;
++	}
++	if (count > 8) {
++		count = 8;
++	}
++	for (i = 0; i < count; i++) {
++		if (matches[i].write_ee == KEBAB_SPMI_EE) {
++			*apid_out = matches[i].apid;
++			if (pon.verbose) {
++				printf("KEBAB SPMI: PON write APID 0x%03x, write_ee 0x%x (this EE); chnls slice 0x%08x\n",
++				    matches[i].apid, matches[i].write_ee,
++				    (uint32_t)kebab_spmi_bus_channel_physical(matches[i].apid));
++			}
++			return 0;
++		}
++	}
++	printf("KEBAB SPMI: PPID 0x%03x has %u APID(s), none with write_ee %u; refusing every PON write\n",
++	    KEBAB_SPMI_PON_PPID, count, KEBAB_SPMI_EE);
++	return -1;
++}
++
++/*
++ * The observer APID for one PPID, remembered across polls.  The keys driver
++ * reads three peripherals about sixty times a second; walking the 512-entry
++ * mapping table for every sample would be most of the work.  The mapping
++ * register is still re-read by kebab_spmi_obs_read_ex() for every transfer, so
++ * a stale cached APID cannot silently become a read of another peripheral: the
++ * transfer is refused and the caller drops the entry.
++ *
++ * A read does not need channel ownership; the observer path is available for
++ * every mapped PPID.  When several APIDs map one PPID, the one owned by this
++ * EE is preferred only so the answer matches what a write would use.
++ */
++
++
++/* ---------------------------------------------------------- observer reads */
++
++/*
++ * Read one PMIC register through the observer channel.  The command register
++ * is written, status is polled with a bounded counter, and the data register
++ * is read only after DONE without FAILURE/DENIED/DROPPED.
++ *
++ * The APID is re-checked against the PPID derived from sid/addr, so a stale
++ * or wrong match cannot silently become a read of a different peripheral.
++ * The success line is raw register traffic and is printed only when the
++ * caller asks for it; failures print unless the caller is a poll that has its
++ * own rate-limited error line (the keys driver).
++ */
++
++
++/* The PON? report always shows the raw reads; the write path does not. */
++static int
++kebab_spmi_obs_read(uint32_t apid, uint32_t sid, uint32_t addr,
++    uint32_t attempt, uint8_t *value)
++{
++	return kebab_spmi_obs_read_ex(apid, sid, addr, attempt, true, false,
++	    value);
++}
++
++/* -------------------------------------------------- read/write PON registers */
++
++static int
++kebab_spmi_pon_read(uint32_t apid, uint32_t addr, uint8_t *value)
++{
++	return kebab_spmi_obs_read_ex(apid, KEBAB_SPMI_PON_SID, addr,
++	    kebab_spmi_bus_next_attempt(), pon.verbose, false, value);
++}
++
++/*
++ * One PMIC byte write through the read/write channel slice mapped for apid.
++ * The mapping and ownership registers are re-read here, not trusted from the
++ * caller: a write is only issued when the APID still maps the PPID derived
++ * from sid/addr and its write_ee is this EE.
++ *
++ * The caller must have read the old register value through the observer
++ * first; this primitive does not do the read-modify-write by itself.
++ */
++
++
++/*
++ * Gen2 restart reason: qpnp_pon_set_restart_reason() does a masked write of
++ * GENMASK(7,1) with (reason << 1); reason 0x02 is PON_RESTART_REASON_BOOTLOADER,
++ * so the target field value is 0x04 and bit 0 is outside the mask and must
++ * survive unchanged.
++ *
++ * The old value is read first and printed; the write is issued only after the
++ * APID ownership check inside kebab_spmi_rw_write(); the register is then read
++ * back (bounded retries) and both the target bits and the untouched bits are
++ * checked before this returns success.
++ */
++int
++kebab_spmi_pon_reason_write(void)
++{
++	uint32_t apid, i, old, expect, readback = 0;
++	uint8_t value = 0;
++	bool readback_ok = false;
++	int rc;
++
++	if (!kebab_spmi_pon_writes_enabled()) {
++		printf("KEBAB PON: kebab_pon_write is off; refusing to write SOFT_RB_SPARE\n");
++		return -1;
++	}
++	if (kebab_spmi_pon_apid(&apid) != 0) {
++		return -1;
++	}
++	if (kebab_spmi_pon_read(apid, KEBAB_SPMI_PON_SPARE, &value) != 0) {
++		printf("KEBAB PON: could not read SOFT_RB_SPARE 0x%04x; not writing it\n",
++		    KEBAB_SPMI_PON_SPARE);
++		return -1;
++	}
++	old = value;
++	expect = (old & ~KEBAB_SPMI_PON_REASON_MASK) |
++	    KEBAB_SPMI_PON_REASON_FIELD;
++	printf("KEBAB PON: restart reason: SOFT_RB_SPARE 0x%02x -> 0x%02x (mask 0x%02x, PON_RESTART_REASON_BOOTLOADER 0x%02x << 1 = 0x%02x)\n",
++	    old, expect, KEBAB_SPMI_PON_REASON_MASK,
++	    KEBAB_SPMI_PON_REASON_BOOTLOADER, KEBAB_SPMI_PON_REASON_FIELD);
++	if (expect == old) {
++		printf("KEBAB PON: the field already held the bootloader value; writing it again to prove the path\n");
++	}
++	rc = kebab_spmi_rw_write(apid, KEBAB_SPMI_PON_SID, KEBAB_SPMI_PON_SPARE,
++	    (uint8_t)expect);
++	if (rc != 0) {
++		printf("KEBAB PON: SOFT_RB_SPARE write failed; nothing verified\n");
++		return -1;
++	}
++
++	for (i = 0; i < 20u; i++) {
++		if (kebab_spmi_pon_read(apid, KEBAB_SPMI_PON_SPARE, &value) == 0) {
++			readback = value;
++			readback_ok = true;
++			if (value == expect) {
++				break;
++			}
++		}
++		delay(1000);
++	}
++	if (!readback_ok) {
++		printf("KEBAB PON: FAIL: the write completed but SOFT_RB_SPARE could not be read back\n");
++		return -1;
++	}
++	if ((readback & KEBAB_SPMI_PON_REASON_MASK) != KEBAB_SPMI_PON_REASON_FIELD) {
++		printf("KEBAB PON: FAIL: read back 0x%02x, reason field is 0x%02x, not 0x%02x\n",
++		    readback, readback & KEBAB_SPMI_PON_REASON_MASK,
++		    KEBAB_SPMI_PON_REASON_FIELD);
++		return -1;
++	}
++	if ((readback & ~KEBAB_SPMI_PON_REASON_MASK) !=
++	    (old & ~KEBAB_SPMI_PON_REASON_MASK)) {
++		printf("KEBAB PON: FAIL: bit 0 changed 0x%x -> 0x%x although it is outside mask 0x%02x\n",
++		    old & 1u, readback & 1u, KEBAB_SPMI_PON_REASON_MASK);
++		return -1;
++	}
++	printf("KEBAB PON: restart reason verified: read back 0x%02x, field 0x%02x, bit 0 unchanged 0x%x\n",
++	    readback, readback & KEBAB_SPMI_PON_REASON_MASK, readback & 1u);
++	return 0;
++}
++
++/*
++ * SPMI-3: read the PON subtype and SOFT_RB_SPARE through the observer, twice
++ * each, and require both reads of a register to agree.  This is still a
++ * read-only gate: the observer command register is written to issue a read,
++ * no PMIC register is written.
++ */
++static void
++kebab_spmi_pon_report_unserialized(void)
++{
++	struct kebab_spmi_match matches[8];
++	uint32_t count, i, chosen = 0, version;
++	bool have_owned = false;
++	uint8_t subtype[2] = { 0, 0 }, spare[2] = { 0, 0 };
++	int rc1, rc2;
++	bool subtype_stable, spare_stable, subtype_known;
++
++	if (!kebab_spmi_bus_ready()) {
++		printf("KEBAB SPMI: SPMI-3 FAIL: the arbiter registers are not mapped\n");
++		return;
++	}
++	version = kebab_spmi_bus_read_version();
++	if (!kebab_spmi_version_known(version)) {
++		printf("KEBAB SPMI: SPMI-3 FAIL: arbiter version 0x%08x is not recognised; no read attempted\n",
++		    version);
++		return;
++	}
++	if (version < 0x50000000u) {
++		printf("KEBAB SPMI: SPMI-3 FAIL: arbiter is %s, not v5; the v5 observer arithmetic is not used\n",
++		    kebab_spmi_family(version));
++		return;
++	}
++
++	printf("KEBAB SPMI: === SPMI-3: PON registers through the observer ===\n");
++	count = kebab_spmi_scan(KEBAB_SPMI_PON_PPID, matches, 8);
++	if (count == 0) {
++		printf("KEBAB SPMI: SPMI-3 FAIL: PPID 0x%03x has no APID\n",
++		    KEBAB_SPMI_PON_PPID);
++		return;
++	}
++	for (i = 0; i < count && i < 8; i++) {
++		kebab_spmi_match_line(&matches[i]);
++		if (!have_owned && matches[i].write_ee == KEBAB_SPMI_EE) {
++			chosen = matches[i].apid;
++			have_owned = true;
++		}
++	}
++	if (!have_owned) {
++		/*
++		 * pmic_arb_read_apid_map_v5() falls back to the first mapping
++		 * when no APID is owned by this EE, and the observer path does
++		 * not check write_ee.  Say so instead of failing the read.
++		 */
++		chosen = matches[0].apid;
++		printf("KEBAB SPMI: no APID for PPID 0x%03x is owned by EE %u; using the first mapping (observer reads are not ownership-checked)\n",
++		    KEBAB_SPMI_PON_PPID, KEBAB_SPMI_EE);
++	}
++	printf("KEBAB SPMI: using APID 0x%03x for PPID 0x%03x, SID %u, ee %u\n",
++	    chosen, KEBAB_SPMI_PON_PPID, KEBAB_SPMI_PON_SID, KEBAB_SPMI_EE);
++
++	rc1 = kebab_spmi_obs_read(chosen, KEBAB_SPMI_PON_SID,
++	    KEBAB_SPMI_PON_SUBTYPE, 1, &subtype[0]);
++	rc2 = kebab_spmi_obs_read(chosen, KEBAB_SPMI_PON_SID,
++	    KEBAB_SPMI_PON_SUBTYPE, 2, &subtype[1]);
++	subtype_stable = rc1 == 0 && rc2 == 0 && subtype[0] == subtype[1];
++	printf("KEBAB SPMI: PON subtype 0x%04x reads 0x%02x / 0x%02x -> %s\n",
++	    KEBAB_SPMI_PON_SUBTYPE, subtype[0], subtype[1],
++	    subtype_stable ? "STABLE" : "NOT STABLE");
++
++	rc1 = kebab_spmi_obs_read(chosen, KEBAB_SPMI_PON_SID,
++	    KEBAB_SPMI_PON_SPARE, 1, &spare[0]);
++	rc2 = kebab_spmi_obs_read(chosen, KEBAB_SPMI_PON_SID,
++	    KEBAB_SPMI_PON_SPARE, 2, &spare[1]);
++	spare_stable = rc1 == 0 && rc2 == 0 && spare[0] == spare[1];
++	printf("KEBAB SPMI: SOFT_RB_SPARE 0x%04x reads 0x%02x / 0x%02x -> %s\n",
++	    KEBAB_SPMI_PON_SPARE, spare[0], spare[1],
++	    spare_stable ? "STABLE" : "NOT STABLE");
++
++	subtype_known = subtype_stable && subtype[0] >= 0x01u && subtype[0] <= 0x05u;
++	if (subtype_known) {
++		if (subtype[0] == 0x04u || subtype[0] == 0x05u) {
++			printf("KEBAB SPMI: PON generation: Gen2 (subtype 0x%02x); the Gen2 SOFT_RB_SPARE layout would apply\n",
++			    subtype[0]);
++		} else {
++			printf("KEBAB SPMI: PON generation: Gen1/1REG (subtype 0x%02x); the Gen2 SOFT_RB_SPARE layout does not apply\n",
++			    subtype[0]);
++		}
++	} else {
++		printf("KEBAB SPMI: PON generation: UNKNOWN (subtype 0x%02x is not a documented PON subtype, or the reads did not repeat)\n",
++		    subtype[0]);
++	}
++	if (subtype_stable && spare_stable && subtype_known) {
++		printf("KEBAB SPMI: SPMI-3 PASS\n");
++	} else {
++		printf("KEBAB SPMI: SPMI-3 FAIL: subtype %s, SOFT_RB_SPARE %s, subtype %s\n",
++		    subtype_stable ? "stable" : "unstable",
++		    spare_stable ? "stable" : "unstable",
++		    subtype_known ? "recognised" : "not recognised");
++	}
++}
++
++void
++kebab_spmi_pon_report(void)
++{
++	kebab_spmi_bus_lock();
++	kebab_spmi_pon_report_unserialized();
++	kebab_spmi_bus_unlock();
++}
++
++int
++kebab_spmi_pon_reason_write_normal(void)
++{
++	kebab_spmi_bus_lock();
++	int result = kebab_spmi_pon_reason_write();
++	kebab_spmi_bus_unlock();
++	return result;
++}
++
++/* Default-off failure injection: PANIC! invokes this on the normal console
++ * thread. Holding the ordinary bus mutex across the panic proves that the
++ * independent panic FASTBOOT path cannot wait on the interrupted owner. */
++void
++kebab_spmi_test_panic_lock(void)
++{
++	uint32_t enabled = 0;
++	if (PE_parse_boot_argn("kebab_spmi_lockpanic", &enabled, sizeof(enabled)) && enabled) {
++		kebab_spmi_bus_lock();
++		printf("KEBAB SPMI TEST: normal bus mutex held for intentional panic\n");
++		panic("kebab usb console test (normal SPMI lock held)");
++	}
++}
++
++/* Policy remains in PON; the bus maps only the selected owned channel. */
++void
++kebab_spmi_pon_prepare(void)
++{
++	struct kebab_spmi_bus_info info;
++	kebab_spmi_bus_get_info(&info);
++	if (!kebab_spmi_pon_writes_enabled()) {
++		printf("KEBAB SPMI: chnls 0x%08x not mapped; the write path is off\n",
++		    (uint32_t)info.resources[6]);
++		return;
++	}
++	if (kebab_spmi_version_known(info.version) && info.version >= 0x50000000u) {
++		uint32_t apid;
++		if (kebab_spmi_pon_apid(&apid) == 0) {
++			kebab_spmi_bus_prepare_write(apid);
++		}
++	} else {
++		printf("KEBAB SPMI: arbiter is not v5; the write path is not implemented for it\n");
++	}
++}
++/* Normal-service read-only state query. The reset core remains independent. */
++int
++kebab_spmi_pon_state(uint8_t state[2])
++{
++	uint32_t apid;
++	int result = -1;
++	if (state == NULL) { return -1; }
++	kebab_spmi_bus_lock();
++	if (kebab_spmi_bus_ready() &&
++	    kebab_spmi_version_known(kebab_spmi_bus_version()) &&
++	    kebab_spmi_bus_version() >= 0x50000000u &&
++	    kebab_spmi_reader(KEBAB_SPMI_PON_PPID, &apid) == 0 &&
++	    kebab_spmi_pon_read(apid, KEBAB_SPMI_PON_SUBTYPE, &state[0]) == 0 &&
++	    kebab_spmi_pon_read(apid, KEBAB_SPMI_PON_SPARE, &state[1]) == 0) {
++		result = 0;
++	}
++	kebab_spmi_bus_unlock();
++	return result;
++}
++#endif /* KEBAB */
+--- /dev/null
++++ b/bsd/dev/kebab_spmi.c
+@@ -0,0 +1,22 @@
++/* Boot orchestration only. The arbiter owns mappings and transactions;
++ * PON/PMIC keys/rail-read clients own device policy. RPMh has its own RSC
++ * transport and the original tested TCS core. Legacy boot arguments remain.
++ */
++/* Soft 4k: KEBAB is defined by BCM2837.h via pexpert (Soft MACHINE_CONFIG=KEBAB
++ * used -DKEBAB). Match Soft usb-console's include-before-guard pattern. */
++#include <pexpert/pexpert.h>
++
++#if defined(KEBAB)
++#include "kebab_spmi_bus.h"
++#include "kebab_spmi_clients.h"
++void
++kebab_spmi_init(void)
++{
++	static bool attempted;
++	if (attempted) { return; }
++	attempted = true;
++	if (!kebab_spmi_bus_init()) { return; }
++	kebab_spmi_vrm_init();
++	kebab_spmi_pon_prepare();
++}
++#endif /* KEBAB */
+--- /dev/null
++++ b/bsd/dev/kebab_spmi_vrm_gate.c
+@@ -0,0 +1,44 @@
++/* Soft kebab_spmi_vrm_writes_enabled + kebab_spmi_vrm_init excerpt from
++ * kebabwork Soft bsd/dev/kebab_rpmh.c. Full RPMh/VRM not ported to 4k yet;
++ * Soft's init is a no-op when kebab_vrm_write=0 (default). */
++/* Soft 4k: KEBAB is defined by BCM2837.h via pexpert (Soft MACHINE_CONFIG=KEBAB
++ * used -DKEBAB). Match Soft usb-console's include-before-guard pattern. */
++#include <pexpert/pexpert.h>
++
++#if defined(KEBAB)
++#include <sys/systm.h>
++#include <mach/vm_param.h>
++#include <pexpert/pexpert.h>
++#include "kebab_spmi_clients.h"
++
++static struct {
++	bool parsed;
++	bool gate;
++	vm_offset_t tcs;
++} vrm;
++
++bool
++kebab_spmi_vrm_writes_enabled(void)
++{
++	uint32_t enabled = 0;
++
++	if (!vrm.parsed) {
++		vrm.parsed = true;
++		vrm.gate = PE_parse_boot_argn("kebab_vrm_write", &enabled,
++		    sizeof(enabled)) && enabled != 0;
++		printf("KEBAB VRM: kebab_vrm_write=%u: RPMh rail writes %s\n",
++		    enabled, vrm.gate ? "ENABLED" : "disabled (default)");
++	}
++	return vrm.gate;
++}
++
++void
++kebab_spmi_vrm_init(void)
++{
++	if (vrm.tcs != 0 || !kebab_spmi_vrm_writes_enabled()) {
++		return;
++	}
++	/* Soft maps TCS here when the gate is on; 4k has no RPMh map yet. */
++	printf("KEBAB VRM: kebab_vrm_write=1 but RPMh not ported; VROMON unavailable\n");
++}
++#endif /* KEBAB */
+--- a/bsd/conf/files
++++ b/bsd/conf/files
+@@ -107,5 +107,9 @@
+ 
+ bsd/dev/memdev.c			standard
+ bsd/dev/kebab_ufs.c			standard
++bsd/dev/kebab_spmi.c			standard
++bsd/dev/kebab_spmi_bus.c			standard
++bsd/dev/kebab_spmi_pon.c			standard
++bsd/dev/kebab_spmi_vrm_gate.c		standard
+ bsd/dev/kebab_usb.c			standard
+ bsd/dev/mem.c				standard

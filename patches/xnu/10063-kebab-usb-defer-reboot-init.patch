@@ -1,0 +1,26 @@
+--- a/bsd/dev/kebab_usb.c
++++ b/bsd/dev/kebab_usb.c
+@@ -1451,9 +1451,6 @@
+ 		return;
+ 	}
+ 	ud.qs = ml_io_map(QSCRATCH_PA, 0x100);
+-	/* Soft 0196/0177: map IMEM + probe PSCI; map SPMI for gated PON writes. */
+-	kebab_reboot_init();
+-	kebab_spmi_init();
+ 	/* wired pages need a real tag: VM_KERN_MEMORY_NONE trips an assertion */
+ 	if (kmem_alloc_contig(kernel_map, &ud.dma, UD_SIZE, PAGE_MASK,
+ 	    kebab_dma32_requested() ? (ppnum_t)atop_64(UINT32_MAX) : (ppnum_t)-1,
+@@ -1630,6 +1627,13 @@
+ 	}
+ 	thread_deallocate(thread);
+ 	printf("KEBAB USB: event thread started, waiting for the host\n");
++	/*
++	 * PON/IMEM and the SPMI arbiter are only needed by the recovery commands.
++	 * Bring the port up first: these probes touch hardware that may not be
++	 * clocked this early, and a hang there must not leave the console dead.
++	 */
++	kebab_reboot_init();
++	kebab_spmi_init();
+ }
+ 
+ 

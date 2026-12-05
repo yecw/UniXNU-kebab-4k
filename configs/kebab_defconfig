@@ -30,8 +30,8 @@ CONFIG_XNU_NATIVE_RAM_BLOCK=y
 CONFIG_XNU_NATIVE_LEGACY_DISPLAY=y
 # A650 GPU driver from drivers/Adreno650; build-adreno650.py produces the
 # archive build-xnu-4k-baseline.sh force-loads (- the A740 name is fixed there,
-# see refs/alioth/scripts/build-adreno650.py). Bring-up phase 1 keeps the
-# driver inert behind pipa-gpu=<mode>.
+# see refs/alioth/scripts/build-adreno650.py). Probe stays gated on pipa-gpu=<mode>
+# (gts7xlwifi / alioth: pipa-gpu=12).
 CONFIG_XNU_NATIVE_ADRENO=n
 CONFIG_XNU_TRUST_CACHE_RUNTIME=y
 CONFIG_XNU_VERIFIED_ROOT_PROBE=n

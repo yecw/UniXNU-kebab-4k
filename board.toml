@@ -41,8 +41,8 @@ fetch = ["KernelCache", "DeviceTree", "StaticTrustCache", "Cryptex1,SystemTrustC
 #   partition-size:userdata = 0x365D3DB000 = 233,492,557,824 bytes
 #   => 57,005,019 logical blocks of 4096 bytes.
 [userdata]
-first_lba = 4748320    # GPT of the KB2000 9008 package (gpt_main0.bin)
-last_lba = 61748338    # first + 57,005,019 - 1 (measured partition size)
+first_lba = 2912800    # measured: UFS userdata first 4K block 0x2c7420
+last_lba = 30512634    # first + 27,599,835 - 1 (0x1A523DB000)
 lba_bytes = 4096
 windows = [
   { name = "OS", component = "OS" },
@@ -84,6 +84,11 @@ archives = [
   # (refs/alioth/scripts/build-gop-legacy-display.py:421).
   "component:AppleKeyStoreState",
   "build-gop-legacy-display.py",
+  # A650 kernel GPU (参考: gts7xlwifi board.toml archives build-adreno650.py;
+  # alioth board.toml:130 component:Adreno650 + kits ArmSmmu4K/AdrenoPM4/AdrenoFirmware).
+  # Sources: drivers/Adreno650 + package/GpuProbe.cpp + package/pipa/A650Gmu.c;
+  # ADRENO650_* env set by scripts/kebab-test.sh.
+  "build-adreno650.py",
   # Board link stubs (refs/alioth/package/LinkStubs.c via build-link-stubs.py): the legacy
   # backend calls native_legacy_surface_stride() and other board callbacks that the
   # reference board supplies from here.
@@ -124,6 +129,8 @@ roots = [
   # The original display family: the legacy display backend binds to its unchanged
   # lifecycle (refs/alioth/board.toml roots). Our own display patches are gone.
   "com.apple.iokit.IOMobileGraphicsFamily",
+  # Metal / IOAccelerator discovery (参考: refs/alioth/board.toml:205; gts7xlwifi prelink roots).
+  "com.apple.iokit.IOGPUFamily",
   # The reference roots beside the graphics family (refs/alioth/board.toml:218-219);
   # the legacy display recipe resolves IOHIDFamily export names while it links.
   "com.apple.iokit.IOHIDFamily",
@@ -200,103 +207,31 @@ panic_screen = false   # the entry probe that carries the panic screen rewrites 
 # draws it on the panel (no console, no UART). Remove once the point is answered.
 # No entry probe: this is the baseline boot image.
 kernel_args = [
-  # IPI arguments of the working SM8250 ports: Qualcomm never raises the SGIs that
-  # ICC_SGI1R_EL1 asks for, so IPIs have to be software-pended SPIs.
-  # No debug=0x14e: its DB_KPRT bit routes every printf to the panel and turns the
-  # screen into a hexdump of the log buffer instead of our marks.
+  "-v",
   "armcpu-self-ipi=1",
   "armcpu-spi-ipi=1",
   "armcpu-diagnostics=1",
-  # Publish the original PMGR nub through the bridge (AMFI panics with "No PMGR" without it).
   "sheng-pmgr=2",
   "rd=ufsroot0",
   "ufsroot=userdata",
   "ufsmedia_root=2",
   "launchdsuffix=release",
-  # No amfi_get_out_of_my_way: AMFI and its trust caches are real on this port now,
-  # and the bypass suppresses the platform-binary decision (every cs blob was
-  # classified platform=0, which is what makes launchd refuse SystemOS binaries).
   "rootrw=0",
-  # Isolated off after the persistent store made the boot stall before the first
-  # exec (heartbeat: stage 336, execs 0); one variable per boot.
-  "data-persist=0",
-  "ufsrw=1",
-  # "keepsyms=1",   (console flood)
   "cpus=1",
-  # Ask kernel_bootstrap/kernel_bootstrap_thread to print every phase on the
-  # console; the panel is the only log this board has.
   "startup_debug=1",
   "kt_fixed_zones=120",
-  # dyld's libIgnition asks security.mac.img4.ignition_blob; the Image4 handler
-  # never returns on this port, so 10063-kebab-image4-ignition.patch answers
-  # ENOENT for that one MIB while this argument is present (bring-up only).
   "kebab_skip_ignition_blob=1",
-  # CPU presentation, the reference order for first light (gts7xlwifi): the legacy
-  # display family composited on the CPU, no GPU and no GPU interrupts.
-  # Reference ordering keys (refs/alioth/board.toml:495-580): APFS is loaded before the
-  # graphics family, and the client probe follows the load.
-  "offline-apfs-load=1",
-  "offline-mobile-graphics-load=1",
-  "offline-mobile-graphics-client=1",
-  # E12: reference first-frame set with the marks-only USB log; band painting off.
-  # "offline-legacy-reached=1",
-  # Reference presentation set (refs/alioth/board.toml:566-586), A/B order: the display
-  # lifecycle without the swap gates first.
-  # E9: phase=2 holds the instance but takes no probe/start branch; if this reaches
-  # exec, the display start path is what stops the boot.
-  "offline-legacy-pm=1",
-  "offline-legacy-register=1",
-  "offline-legacy-gop=1",
-  "offline-legacy-phase=4",
-  # The three swap gates of the reference first-frame set (refs/alioth/board.toml:580-586):
-  # validate accepts the submitted surface, transfer performs the CPU copy into the
-  # scanout buffer, cpu-present retires the swap so the client waits complete.
-  # control build: no validate gate
-  "offline-legacy-validate=1",
-  "offline-legacy-transfer=1",
-  "offline-legacy-cpu-present=1",
-  "vsync=60",
-  "aks=1",
-  # libIgnition (dyld) reads this from the boot args: level 5 (the default) takes
-  # the strict boot-cryptex path and looks for preboot/Cryptexes/OS; the
-  # reference rk20port uses level 1, which looks for the shared cache in the
-  # cryptexes we already mounted.
   "ignition_level=1",
-  # Owner-verified root: the OS window must match the owner-signed manifest
-  # (10063-kebab-boot-manifest material + KebabBlockStorage verification).
   "kebab_verify_root=1",
-  # Split dyld shared cache: parse and log the mapping plan (dry run).
   "kebab_dsc=1",
-  # kebab_dsc only parses and logs the split-cache mapping plan; without the
-  # second switch the kernel never maps it, so pages inside the shared cache
-  # region are unmapped and every read faults with KERN_PROTECTION_FAILURE
-  # (373: SpringBoard, logd, containermanagerd, thermalmonitord).
-  "kebab_dsc_map=1",
-  # AMFI launch-constraint relaxation (zzyc-owner-skip-launch-constraints).
   "no-lc=1",
-  # The original watchdogd cannot check in without an Apple watchdog device;
-  # the kernel writes launchd's disabled.plist for it and nothing else.
   "kebab-disable-watchdogd=1",
-  # Display bring-up: register the legacy framebuffer and drive it from the GOP backend.
-  # kebab code-signing policy: unsigned Mach-O ok, trust-cache classification,
-  # entitlements answered, unsealed-root shared cache accepted (0x1|0x2|0x4|0x8).
-  # Kernel-side DWC3 CDC-ACM console: the log ring streams to the host as a
-  # serial port. The driver also asserts QSCRATCH VBUS, which this board does
-  # not wire on its own.
+  "kebab_cs=15",
   "kebabusb=1",
-  # Bring the CDC-ACM port up from kernel_bootstrap so the whole boot log is
-  # readable on the host, not just from bsd_init onward.
   "kebabusb_early=1",
-  # Hand the panel over to CoreAnimation on the first present: without it the
-  # early console keeps painting over the UI.
-  # CPU framebuffer for the original CoreAnimation: without it CA keeps the
-  # compressed GPU path and never produces a frame this port can copy.
-  # SDR8 argument preference for the original CA (reference 0394). Off until the
-  # x18 entitlement fix made the system healthy enough to test it.
-  # Install the permissive "Sandbox" MAC policy in the kernel (the Apple kext
-  # that registers that policy name is not prelinked).
-  # Bring-up instrument: panic before exec with the cache-path probe result, so
-  # the numbers are visible on the panic screen (marks are painted over).
+  "kebabfb_noconsole=1",
+  "kebab_pon_write=1",
+  "kebab_probe_verbose=1",
 ]
 
 # OnePlus ABL on kebab: header v2 / 4096-byte pages. "fastboot boot" is refused by

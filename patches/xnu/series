@@ -193,6 +193,12 @@ pending/adapt-0367-after-0366.patch
 10063-kebab-execfilt.patch
 10063-kebab-keep348.patch
 10063-kebab-usb-console.patch
+# Soft panic FASTBOOT/REBOOT: SPMI PON + reboot policy + USB commands + panic USB stop.
+# 参考: GFander 0105/0167/0176/0177/0196 + Soft 0097 panic-stop.
+10063-kebab-spmi-pon.patch
+10063-kebab-reboot.patch
+10063-kebab-usb-fastboot.patch
+10063-kebab-panic-usb-stop.patch
 10063-kebab-usbmirror.patch
 10063-kebab-cnptee.patch
 10063-kebab-panel-mute.patch
@@ -204,3 +210,5 @@ pending/adapt-0367-after-0366.patch
 10063-kebab-secondstatic.patch
 10063-kebab-dscdiag.patch
 10063-kebab-platbit.patch
+10063-kebab-usb-contig-dma.patch
+10063-kebab-usb-defer-reboot-init.patch

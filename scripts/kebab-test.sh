@@ -98,6 +98,17 @@ KERNEL=$UNIXNU/out/kebab/$OS_NAME/kebab/kernel/kernel.macho
 SHA=$(shasum -a 256 "$KERNEL" | cut -c1-16)
 echo "kernel $SHA"
 
+# VerifiedRoot signed headers: build-kebab-storage.py reads the 544-byte
+# manifest headers and the trusted key from the build tree. Without them it
+# silently links zero-length manifests and every owner window fails EAUTH.
+POLICY_SRC="$UNIXNU/build/policies/$OS_NAME"
+POLICY_DST="$UNIXNU/out/kebab/$OS_NAME/kebab/tree/build"
+if [ -d "$POLICY_SRC" ]; then
+	mkdir -p "$POLICY_DST/verified-root-OS" "$POLICY_DST/verified-root-SystemOS"
+	cp -f "$POLICY_SRC/OS/manifest.header.bin" "$POLICY_SRC/OS/trusted-key.bin" "$POLICY_DST/verified-root-OS/"
+	cp -f "$POLICY_SRC/SystemOS/manifest.header.bin" "$POLICY_SRC/SystemOS/trusted-key.bin" "$POLICY_DST/verified-root-SystemOS/"
+fi
+
 echo "=== payload ==="
 ( cd "$UNIXNU" && ./unixnu payload -D "$ROOT" --uefi "$UEFI" --os "$OS_NAME" --ipsw "$IPSW" \
 	--target DEBUG -j 10 --owner-trust-cache "$TRUSTCACHE" --data-ramdisk "$DATA_RAMDISK" \
