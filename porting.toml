@@ -248,3 +248,27 @@ reference = "docs/bring-up.md"
 command = "flash each bisect image and photograph the panel"
 revision = "97f6fea12dae49a1bbc30ccd22c098b82b97dbe4"
 result = "Seventeen exit-boot-services notifications, a hung notification phase and a passing hand-off after skipping them; kernel entry, MMU enable and _machine_startup all confirmed by bars and timed resets."
+
+[[area]]
+id = "usb-recovery"
+title = "USB recovery commands and the first owner-root userland boot (2026-12-06)"
+components = ["KebabBlockStorage", "VerifiedRoot", "RamBlock", "SoftwareAES"]
+paths = ["patches/xnu/10063-kebab-reboot.patch", "patches/xnu/10063-kebab-usb-fastboot.patch", "patches/xnu/10063-kebab-spmi-pon.patch", "patches/xnu/10063-kebab-panic-usb-stop.patch", "patches/xnu/10063-kebab-usb-contig-dma.patch", "patches/xnu/10063-kebab-usb-defer-reboot-init.patch", "scripts/kebab-test.sh", "board.toml", "configs/kebab_defconfig", "docs/USB-RECOVERY-AND-USERLAND-20261206.md"]
+inputs = ["Measured userdata partition 113,048,924,160 B with first 4K LBA 0x2c7420 (27,599,835 blocks)", "iPad7,1 17.7.11 21H461 donor IPSW", "Signed VerifiedRoot policy material in build/policies/ipados-17.7.11-21H461 and the vroot hash tables in build/verified-root-{os,systemos}/hashes.bin"]
+configuration = ["kernel args: -v armcpu-self-ipi=1 armcpu-spi-ipi=1 armcpu-diagnostics=1 sheng-pmgr=2 rd=ufsroot0 ufsroot=userdata ufsmedia_root=2 launchdsuffix=release rootrw=0 cpus=1 startup_debug=1 kt_fixed_zones=120 kebab_skip_ignition_blob=1 ignition_level=1 kebab_verify_root=1 kebab_dsc=1 no-lc=1 kebab-disable-watchdogd=1 kebab_cs=15 kebabusb=1 kebabusb_early=1 kebabfb_noconsole=1 kebab_pon_write=1 kebab_probe_verbose=1", "CONFIG_XNU_NATIVE_ADRENO=n, CONFIG_XNU_OWNER_DATA_MOUNT=y, CONFIG_XNU_OWNER_BOOT_MANIFEST=y", "userdata carries OS.vroot (47,480,832 B) and SystemOS.vroot (25,804,800 B) v2 objects"]
+procedure = ["Copy build/policies/<os>/{OS,SystemOS}/{manifest.header.bin,trusted-key.bin} into the build tree (kebab-test.sh does this before the payload step)", "Build userdata with ./unixnu userdata --object OS.vroot=... --object SystemOS.vroot=...", "Build and flash boot_b, read the USB console and the 297/299/324 markers"]
+findings = ["kebab_reboot_init()/kebab_spmi_init() ran inside kebab_usb_start() before enumeration; the PON/SPMI/PSCI probes could park the boot with no console. Deferring them until after the event thread starts restores the console (reference GFander 0108:662-667).", "A restart issued a bare smc #0 from the USB thread. Installing PE_halt_restart and calling PEHaltRestart(kPERestartCPU) makes FASTBOOT and REBOOT work from both the normal and the panic loop (reference GFander 0105:177-190 and 0196).", "The DWC3 ring used a non-contiguous kmem_alloc arena; kmem_alloc_contig plus kebab_dma_fits and a page walk matches the 16 KiB port and lets the controller enumerate (reference GFander kebab_usb.c:2735-2760).", "Debug builds with debug=0x14e route kprintf to the panel and hide the USB log; ADRENO=y with the legacy/GPU argument set parks the boot before kernel_bootstrap, which is why those images never enumerated.", "build-kebab-storage.py reads build/verified-root-{OS,SystemOS}/manifest.header.bin and trusted-key.bin and silently skips them when absent, leaving verified_root_manifest empty; every owner window then fails EAUTH at native_owner_cache_prepare stage 6. Copying the signed 544-byte headers plus the 395-byte key from build/policies makes the embedded size 544 and the windows verify.", "Marker 324 packs (registered << 8) | failed; 0x3500 means 53 registered and 0 failed, so the label reg/failed is misleading, not a failure."]
+completion = ["The host recovery commands reset the machine to fastboot, and a boot with the verified-root material reaches launchd and spawns seputil, mobile_obliterator, apfs_boot_util, cc_fips_test, usermanagerd, xpcroleaccountd and SpringBoard (348 exec count 0x100)."]
+limits = ["SpringBoard survival and the on-panel UI are not yet confirmed", "A clean build without an existing tree needs the policy copy placed after tree preparation; the current script copies before the payload step and relies on an incremental tree"]
+next_action = ["Capture the SpringBoard stage and the DSC mapping result on the running image", "Recheck data-persist and the --init-data route once userland is stable"]
+
+[[area.evidence]]
+kind = "device"
+reference = "logs/4k-userland-20261206-0240.log"
+command = "fastboot flash boot_b unixnu-kebab-69cc0414a5779354.img (sha256 4e59f3e0); capture /dev/cu.usbmodem00011"
+result = "297 vroot window verified, 299 authorized=1, 262 cache mount 0, 347 exec of the daemon set and SpringBoard, 348 exec count 0x100"
+
+[[area.evidence]]
+kind = "source"
+reference = "build-kebab-storage.py"
+result = "Embeds verified_root_manifest only when build/verified-root-OS (and -SystemOS) material exists; kebab-test.sh now installs it from build/policies/<os>."
