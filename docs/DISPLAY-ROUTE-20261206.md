@@ -58,3 +58,17 @@ offline-legacy-cpu-present=1
 2. 背光：参考 16K/gts7xlwifi 的 DCS 亮度实现（`package/BacklightProbe.cpp`），把背光接到 legacy 路线的面板上；
 3. 显示格式：把 `native-text-fixup.patch` 移植到 10063，再加 21H461 的 `text_fixups` + `fb-bgra=1`；
 4. 以上都通过后，再按 gts7xlwifi 的 `dpu-scanout=2` 接 DPU 直出，最后才是 GPU/Metal（Adreno650）。
+
+## 内置显示栈（16K）移植的依赖清单
+
+16K 的 `iokit/Kernel/arm/KebabFramebuffer.cpp`（1911 行）不是单文件，移植到 10063 需要一并带入：
+
+- `KebabSurface.h` / `KebabSurface.cpp`（1522 行，4K 现版是 1369 行）
+- `KebabPixelFormat.h`
+- `KebabUserClientContract.h`
+- `KebabFramebufferGeometry.h`
+- `KebabNativeBacklightService.h` + `KebabBacklightNits.h` + `KebabBrightnessRecord.h`（背光/DCS）
+- `<kern/kebab_capture.h>`（截屏捕获子系统，16K 另有补丁提供）
+- 显示服务接线：`iokit/conf/files.arm64`、`KernelConfigTables.cpp`、`IOPlatformExpert.cpp`、`bsd_init.c`（4K 的 `10063-kebab-display-stack.patch` 已有这四处接线，可直接复用）
+
+来源都是 `GFander-kebab/.cache/xnu-work/iokit/Kernel/arm/` 与 `GFander-kebab/package/`；移植时按 16K 的 0034/0035/0093 补丁顺序引入，`kebab_console_muted` 保持「kebab_early 只声明、KebabFramebuffer 定义」的 16K 约定。
