@@ -72,3 +72,11 @@ offline-legacy-cpu-present=1
 - 显示服务接线：`iokit/conf/files.arm64`、`KernelConfigTables.cpp`、`IOPlatformExpert.cpp`、`bsd_init.c`（4K 的 `10063-kebab-display-stack.patch` 已有这四处接线，可直接复用）
 
 来源都是 `GFander-kebab/.cache/xnu-work/iokit/Kernel/arm/` 与 `GFander-kebab/package/`；移植时按 16K 的 0034/0035/0093 补丁顺序引入，`kebab_console_muted` 保持「kebab_early 只声明、KebabFramebuffer 定义」的 16K 约定。
+
+## 补丁族的现状（2026-12-06 尝试后）
+
+- `10063-kebab-display-stack.patch`：创建 `KebabSurface`/`KebabFramebuffer`（早期 961 行版）+ 四处接线；单独在 series 里会与 legacy 参数冲突、启动挂起。
+- `10063-kebab-0173.patch` / `0315` / `0325`：是对 `KebabFramebuffer.cpp`/`KebabSurface.*` 的**修改**，需要一个比 display-stack 更新的基线文件（0173 的上下文与 display-stack 不匹配），因此不能直接接在 display-stack 后面。
+- 手工组装 16K 完整文件集（10 个文件，4076 行补丁）时会与仓库里已有的 `KebabUserClientContract.h` 等文件冲突，需要一次性替换整套（含 `KebabPixelFormat`、`KebabFramebufferGeometry`、背光三件套、`kern/kebab_capture.h`）。
+
+结论：正确的做法是以 16K 的 `KebabFramebuffer.cpp`(1911)/`KebabSurface.cpp`(1522) 为基线，重新生成一个**完整的** builtin-display 补丁（文件集 + 接线 + 三处 selector 修正 0315/0325 的内容合并进去），而不是沿用仓库里断开的 0173 族。
