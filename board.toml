@@ -238,7 +238,9 @@ kernel_args = [
   "offline-legacy-transfer=1",
   "offline-legacy-cpu-present=1",
   "offline-legacy-phase=4",
+  "offline-legacy-reached=1",
   "offline-legacy-verdict=1",
+  "kebab-bl=2047",
   "kebab_probe_verbose=1",
 ]
 

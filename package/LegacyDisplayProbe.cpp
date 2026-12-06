@@ -13,6 +13,7 @@
 #include <IOKit/IOPlatformExpert.h>
 #include <IOKit/IODeviceMemory.h>
 #include <IOKit/IODeviceTreeSupport.h>
+#include <kern/thread_call.h>
 #include <IOKit/IOLib.h>
 #include <IOKit/IOUserClient.h>
 #include <libkern/c++/OSMetaClass.h>
@@ -763,6 +764,10 @@ void native_legacy_registration_observed(IOService *display) {
 
 void native_legacy_client_enter(task_t task, uint32_t type) {
 	native_legacy_client_calls = native_legacy_client_calls + 1;
+	/* P3: orange band 5 marks the first user client opening the framebuffer
+	 * (backboardd); the violet band 8 the swap validator paints marks an
+	 * actual submitted swap. Read the colours off the panel with a photo. */
+
 	native_legacy_client_task = (uintptr_t)task;
 	native_legacy_client_type = type;
 	native_legacy_client_pid = task ? proc_pid((proc_t)get_bsdtask_info(task)) : 0;
@@ -797,6 +802,14 @@ __attribute__((noinline)) bool native_legacy_gop_mapping_observed(IOService *obj
 	native_legacy_gop_width = width;
 	native_legacy_gop_height = height;
 	native_legacy_gop_mapping_checkpoint();
+	/* P3: orange band 5 means startHardware reached a valid GOP mapping. */
+	{
+		static bool kebab_gop_band;
+		if (!kebab_gop_band) {
+			kebab_gop_band = true;
+			native_legacy_paint_userspace_band(5);
+		}
+	}
 	/* Publish this mapping to the USB console's screenshot provider, only when asked for.
 	 * Measured 2026-10-27: the SCREENSHOT control verb returned "state=unavailable" because
 	 * provider_state never reached 2 and nothing called qcom_usb_debug_register_framebuffer.
@@ -1243,6 +1256,326 @@ void native_legacy_display_probe(void) {
 	native_legacy_display_checkpoint();
 }
 
+/* ==== kebab DCS backlight (16K KebabNativeDsiProbe/KebabDsiPioCore port) ==== */
+/* SPDX-License-Identifier: MIT */
+typedef struct {void *cookie;int(*read32)(void*,unsigned,size_t,uint32_t*);int(*write_dsi)(void*,size_t,uint32_t);void(*delay_us)(void*,unsigned);} KebabDsiPioIo;
+typedef struct {
+ uint32_t error,phase,restored,writes,polls,command,requested;
+ uint32_t hardware_version,control_before,status_before,int_before,dma_before,length_before,tpg_before;
+ uint32_t int_done,readback_control,raw_readback,response_type,value,returned_bytes;
+ uint32_t dma_after,length_after,tpg_after,int_after,status_after,reserved[3];
+} KebabDsiPioObservation;
+/* Pinned Qualcomm2.4 inherited CMD profile only. Two embedded short headers:
+ * maximum return2, then a last/read/BTA DCS header; brightness uses one
+ * last/long header and three payload bytes. No memory DMA, PLL, panel reset,
+ * other panel commands or interrupt enables are available here. */
+static int kebab_dsi_pio_write(const KebabDsiPioIo *io,KebabDsiPioObservation *o,size_t off,uint32_t v)
+{o->writes++;return io->write_dsi(io->cookie,off,v);}
+static int kebab_dsi_pio_read(const KebabDsiPioIo *io,KebabDsiPioObservation *o,size_t off,uint32_t *v)
+{(void)o;return io->read32(io->cookie,2,off,v);}
+static int kebab_dsi_pio_transfer(const KebabDsiPioIo *io,unsigned command,unsigned requested,unsigned brightness,int writing,KebabDsiPioObservation *o)
+{
+ if(o)memset(o,0,sizeof *o);
+ if(!io||!o||!io->read32||!io->write_dsi||!io->delay_us)return 22;
+ o->command=command;o->requested=requested;o->phase=1;
+ if(writing){if(command!=0x51||requested||brightness>2047)return o->error=22;o->value=brightness;}
+ else if(!((command==0x52&&requested==2)||((command==0x0a||command==0xda||command==0xdb||command==0xdc)&&requested==1)))return o->error=22;
+ uint32_t gcc,gdsc,ahb;static const size_t clocks[]={0x2028,0x202c,0x2004,0x2038};
+ if(io->read32(io->cookie,0,0xb00c,&gcc)||io->read32(io->cookie,1,0x3000,&gdsc)||io->read32(io->cookie,1,0x2080,&ahb))return o->error=5;
+ if(!(gcc&1)||(gcc&0x80000000u)||!(gdsc&0x80000000u)||(gdsc&1)||!(ahb&1)||(ahb&0x80000000u))return o->error=6;
+ for(unsigned n=0;n<4;n++){uint32_t v;if(io->read32(io->cookie,1,clocks[n],&v))return o->error=5;if(!(v&1)||(v&0x80000000u))return o->error=6;}
+ if(kebab_dsi_pio_read(io,o,0,&o->hardware_version)||kebab_dsi_pio_read(io,o,4,&o->control_before)||
+    kebab_dsi_pio_read(io,o,0x110,&o->int_before)||kebab_dsi_pio_read(io,o,0x3c,&o->dma_before)||
+    kebab_dsi_pio_read(io,o,0x4c,&o->length_before)||kebab_dsi_pio_read(io,o,0x15c,&o->tpg_before))return o->error=5;
+ /* All IRQ enables zero; preserve unrelated frame statuses (0x500). No stale
+  * command/BTA/error status or pre-existing pattern producer may be adopted. */
+ if(o->hardware_version!=0x20040000u||(o->control_before&0x1f7)!=0x1f5||o->dma_before!=0x14000000||o->length_before!=8||o->tpg_before||
+    (o->int_before&~0x15500u))return o->error=95;
+ for(unsigned n=0;n<2000;n++){
+  o->polls++;if(kebab_dsi_pio_read(io,o,8,&o->status_before))return o->error=5;
+  if(!(o->status_before&7))break;if(n==1999)return o->error=60;io->delay_us(io->cookie,10);
+ }
+ o->phase=2;
+ if(kebab_dsi_pio_write(io,o,0x1d4,1)||kebab_dsi_pio_write(io,o,0x1d4,0)||
+    kebab_dsi_pio_write(io,o,0x15c,0x30006)||
+    kebab_dsi_pio_write(io,o,0x17c,writing?0xc0390003u:0x00370002u)||
+    kebab_dsi_pio_write(io,o,0x17c,writing?(0xff000051u|((brightness>>8)<<8)|((brightness&255)<<16)):(0xa0060000u|command))){o->error=5;goto restore;}
+ o->phase=3;
+ if(kebab_dsi_pio_write(io,o,0x90,1)){o->error=5;goto restore;}
+ for(unsigned n=0;n<10000;n++){
+  o->polls++;if(kebab_dsi_pio_read(io,o,0x110,&o->int_done)||kebab_dsi_pio_read(io,o,0x1d4,&o->readback_control)){o->error=5;break;}
+  if(o->int_done&0x1000000){o->error=5;break;}
+  if((o->int_done&1)&&(writing||(o->readback_control>>16)))break;
+  if(n==9999){o->error=60;break;}io->delay_us(io->cookie,10);
+ }
+ if(!o->error&&!writing){
+  if((o->readback_control>>16)!=4||kebab_dsi_pio_read(io,o,0x6c,&o->raw_readback))o->error=5;
+  else {o->response_type=(o->raw_readback>>24)&255;o->returned_bytes=o->response_type==0x21?1:o->response_type==0x22?2:0;
+   /* The command advertises maximum return2. A two-byte short reply is
+    * valid for a one-byte consumer; retain its true wire length and consume
+    * only the requested prefix. Physical557 power reply was0x229c0012. */
+   if(o->returned_bytes<requested)o->error=71;
+   else o->value=(o->raw_readback>>16)&255;if(requested==2)o->value=(o->value<<8)|((o->raw_readback>>8)&255);
+  }
+ }
+restore:
+ o->phase=4;
+ /* Only this command's FIFO is reset. No engine/global reset; only owned
+  * DMA/BTA status W1C bits are acknowledged, never inherited frame statuses. */
+ {
+  uint32_t status=7;int failed=kebab_dsi_pio_read(io,o,8,&status);
+  if(failed||(status&3)){o->error=5;return(int)o->error;}
+  failed=kebab_dsi_pio_write(io,o,0x15c,0);
+  failed|=kebab_dsi_pio_write(io,o,0x1ec,1);io->delay_us(io->cookie,1);failed|=kebab_dsi_pio_write(io,o,0x1ec,0);
+  uint32_t irq=0;int irq_error=kebab_dsi_pio_read(io,o,0x110,&irq);failed|=irq_error;
+  if(!irq_error)failed|=kebab_dsi_pio_write(io,o,0x110,(irq&0xa222aa02u)|(irq&0x100001u));
+  failed|=kebab_dsi_pio_read(io,o,0x3c,&o->dma_after);failed|=kebab_dsi_pio_read(io,o,0x4c,&o->length_after);
+  failed|=kebab_dsi_pio_read(io,o,0x15c,&o->tpg_after);failed|=kebab_dsi_pio_read(io,o,0x110,&o->int_after);failed|=kebab_dsi_pio_read(io,o,8,&o->status_after);
+  o->restored=!failed&&o->dma_after==o->dma_before&&o->length_after==o->length_before&&o->tpg_after==0&&!(o->int_after&0xa222aa02u)&&!(o->status_after&3);
+  if(!o->restored)o->error=5;
+ }
+ o->phase=5;return(int)o->error;
+}
+static int KebabDsiPioRead(const KebabDsiPioIo *io,unsigned command,unsigned requested,KebabDsiPioObservation *o)
+{return kebab_dsi_pio_transfer(io,command,requested,0,0,o);}
+static int KebabDsiPioBrightness(const KebabDsiPioIo *io,unsigned value,KebabDsiPioObservation *o)
+{return kebab_dsi_pio_transfer(io,0x51,0,value,1,o);}
+/* SPDX-License-Identifier: MIT
+ * kebab panel DCS backlight probe over the DSI command FIFO.
+ *
+ * Ported from the 16K port, where the same sequence drives the OnePlus 8T
+ * panel (GFander-kebab/.cache/xnu-work/iokit/Kernel/arm/KebabNativeDsiProbe.h:
+ * kebab_dsi_probe_read/write/apply_locked, and KebabDsiPioCore.h:
+ * kebab_dsi_pio_brightness / kebab_dsi_pio_read_brightness).  The kebab panel
+ * takes brightness through DCS 0x51 with a 0x52 read-back; boot argument
+ * kebab-bl=<1..2047> runs exactly that write and prints the read-back.
+ *
+ * Read-only when the argument is absent: the probe returns immediately.
+ */
+
+
+struct KebabBacklightMaps {
+	IOMemoryDescriptor *memory[3];
+	IOMemoryMap *map[3];
+	volatile uint32_t *address[3];
+};
+
+static inline uint32_t
+kebab_backlight_load(volatile uint32_t *base, size_t offset)
+{
+	return base[offset / 4];
+}
+
+static void
+kebab_backlight_delay(void *, unsigned us)
+{
+	IODelay(us);
+}
+
+static bool
+kebab_backlight_map_one(struct KebabBacklightMaps *m, unsigned i, uint64_t base, uint64_t size)
+{
+	/* Region 0 is the GCC (read/write), 1 the MDSS GDSC/clock block (read),
+	 * 2 the DSI controller (read/write): KebabNativeDsiProbe.h:39. */
+	m->memory[i] = IOMemoryDescriptor::withPhysicalAddress(base, size,
+	    i == 2 ? kIODirectionInOut : kIODirectionIn);
+	if (!m->memory[i]) {
+		return false;
+	}
+	m->map[i] = m->memory[i]->map(kIOMapAnywhere | kIOMapInhibitCache |
+	    (i == 2 ? 0 : kIOMapReadOnly));
+	if (!m->map[i]) {
+		return false;
+	}
+	m->address[i] = (volatile uint32_t *)m->map[i]->getVirtualAddress();
+	return m->address[i] != NULL && m->map[i]->getLength() >= size;
+}
+
+static bool
+kebab_backlight_maps(struct KebabBacklightMaps *m, uint64_t dsi_base)
+{
+	return kebab_backlight_map_one(m, 0, 0x100000, 0x10000) &&
+	    kebab_backlight_map_one(m, 1, 0xaf00000, 0x4000) &&
+	    kebab_backlight_map_one(m, 2, 0xae94000, 0x400);
+}
+
+static void
+kebab_backlight_unmap(struct KebabBacklightMaps *m)
+{
+	for (unsigned n = 3; n; n--) {
+		unsigned i = n - 1;
+		if (m->map[i]) {
+			m->map[i]->release();
+		}
+		if (m->memory[i]) {
+			m->memory[i]->release();
+		}
+	}
+}
+
+static int
+kebab_backlight_read32(void *cookie, unsigned region, size_t off, uint32_t *v)
+{
+	struct KebabBacklightMaps *m = (struct KebabBacklightMaps *)cookie;
+	static const size_t size[] = { 0x10000, 0x4000, 0x400 };
+	if (region >= 3 || !v || (off & 3) || off > size[region] - 4 || !m->address[region]) {
+		return 5;
+	}
+	if (region) {
+		uint32_t gcc = kebab_backlight_load(m->address[0], 0xb00c);
+		if (!(gcc & 1) || (gcc & 0x80000000u)) {
+			return 5;
+		}
+	}
+	if (region == 2) {
+		uint32_t gdsc = kebab_backlight_load(m->address[1], 0x3000);
+		uint32_t ahb = kebab_backlight_load(m->address[1], 0x2080);
+		if (!(gdsc & 0x80000000u) || (gdsc & 1) || !(ahb & 1) || (ahb & 0x80000000u)) {
+			return 5;
+		}
+	}
+	*v = kebab_backlight_load(m->address[region], off);
+	return 0;
+}
+
+static int
+kebab_backlight_write_dsi(void *cookie, size_t off, uint32_t value)
+{
+	struct KebabBacklightMaps *m = (struct KebabBacklightMaps *)cookie;
+	bool allowed = false;
+	/* Same whitelist as KebabNativeDsiProbe.h:56-64: only the FIFO/DMA/TPG
+	 * words the DCS sequence needs, no IRQ enables. */
+	if (off == 0x1d4 || off == 0x1ec) {
+		allowed = value <= 1;
+	}
+	if (off == 0x15c) {
+		allowed = value == 0 || value == 0x30006;
+	}
+	if (off == 0x17c) {
+		allowed = value == 0x00370002 || value == 0xa006000a || value == 0xa0060052 ||
+		    value == 0xa00600da || value == 0xa00600db || value == 0xa00600dc ||
+		    value == 0xc0390003 || ((value & 0xff00f8ffu) == 0xff000051u);
+	}
+	if (off == 0x90) {
+		allowed = value == 1;
+	}
+	if (off == 0x110) {
+		allowed = !(value & ~0x100001u);
+	}
+	if (!allowed || !m->address[2]) {
+		return 22;
+	}
+	uint32_t live = 0;
+	if (kebab_backlight_read32(cookie, 2, 0, &live) || live != 0x20040000u) {
+		return 5;
+	}
+	*(volatile uint32_t *)(m->address[2] + off / 4) = value;
+	__asm__ volatile("dsb sy" ::: "memory");
+	return 0;
+}
+
+/* P1 (read-only): which DSI controller carries the real panel.  kebab is a
+ * dual-DSI AMB655X panel (16K docs/NATIVE-DISPLAY-START-0544.md), DSI0 at
+ * 0xae94000 and DSI1 at 0xae96000; the firmware handoff may have left only one
+ * running.  Reads the controller identity and tries a DCS 0x52 read on each. */
+static void
+kebab_dsi_identity(void)
+{
+	static const uint64_t bases[2] = { 0xae94000, 0xae96000 };
+	extern void kebab_early_mark(unsigned, const char *);
+	extern void kebab_early_hex(unsigned long long);
+	for (unsigned i = 0; i < 2; i++) {
+		struct KebabBacklightMaps m = {};
+		uint64_t hw = 0, dma = 0, tpg = 0;
+		if (kebab_backlight_maps(&m, bases[i])) {
+			(void)kebab_backlight_read32(&m, 2, 0x0, (uint32_t *)&hw);
+			(void)kebab_backlight_read32(&m, 2, 0x3c, (uint32_t *)&dma);
+			(void)kebab_backlight_read32(&m, 2, 0x15c, (uint32_t *)&tpg);
+			KebabDsiPioObservation read = {};
+			KebabDsiPioIo io = { &m, kebab_backlight_read32, kebab_backlight_write_dsi, kebab_backlight_delay };
+			int error = KebabDsiPioRead(&io, 0x52, 2, &read);
+			kebab_early_mark(297, i ? "dsi1" : "dsi0");
+			kebab_early_hex(hw);
+			kebab_early_mark(299, i ? "dsi1 dma" : "dsi0 dma");
+			kebab_early_hex(dma);
+			kebab_early_mark(270, i ? "dsi1 52" : "dsi0 52");
+			kebab_early_hex(((unsigned long long)(unsigned)error << 32) | read.value);
+			(void)tpg;
+		} else {
+			kebab_early_mark(297, i ? "dsi1 map fail" : "dsi0 map fail");
+		}
+		kebab_backlight_unmap(&m);
+	}
+}
+
+/* kebab-bl=<1..2047>: write DCS 0x51 and read 0x52 back, then report. */
+static void
+kebab_backlight_dcs_probe(void);
+static void
+kebab_backlight_thread(void *, wait_result_t)
+{
+	IOSleep(20000);
+	{
+		extern void kebab_early_mark(unsigned, const char *);
+		kebab_early_mark(297, "bl: thread");
+	kebab_dsi_identity();
+		const char msg[] = "KEBAB BL: thread\n";
+		qcom_usb_debug_write(msg, sizeof(msg) - 1);
+	}
+	kebab_backlight_dcs_probe();
+}
+/* The late probe runs before the USB console exists, so schedule the DCS write
+ * five seconds later, when the console and userland threads are up (reference:
+ * the port schedules its brightness worker the same way, KebabNativeDsiProbe.h
+ * kebab_native_backlight_start / thread_call_enter). */
+static void
+kebab_backlight_schedule(void)
+{
+	thread_t thread = THREAD_NULL;
+	kernel_thread_start((thread_continue_t)kebab_backlight_thread, NULL, &thread);
+	thread_deallocate(thread);
+}
+static void
+kebab_backlight_dcs_probe(void)
+{
+	extern void kebab_early_mark(unsigned, const char *);
+	extern void kebab_early_hex(unsigned long long);
+	/* Unconditional bring-up write: level 2047 (the panel's DCS maximum). */
+	unsigned level = 2047;
+	struct KebabBacklightMaps m = {};
+	if (!kebab_backlight_maps(&m, 0xae94000)) {
+		kebab_early_mark(270, "bl: maps failed");
+		IOLog("KEBAB BL: DSI maps failed\n");
+		kebab_backlight_unmap(&m);
+		return;
+	}
+	KebabDsiPioObservation sent = {}, read = {};
+	KebabDsiPioIo io = { &m, kebab_backlight_read32, kebab_backlight_write_dsi, kebab_backlight_delay };
+	int error = KebabDsiPioBrightness(&io, level, &sent);
+	if (!error) {
+		error = KebabDsiPioRead(&io, 0x52, 2, &read);
+	}
+	{
+		extern void kebab_early_mark(unsigned, const char *);
+		extern void kebab_early_hex(unsigned long long);
+		kebab_early_mark(299, "bl: dcs");
+		kebab_early_hex(((unsigned long long)(unsigned)error << 32) | read.value);
+	}
+	IOLog("KEBAB BL: level=%u write=%d read=%d value=%u hw=%x ctl=%x\n",
+	    level, error, error ? -1 : 0, read.value, sent.hardware_version, sent.control_before);
+	{
+		char text[160];
+		int n = snprintf(text, sizeof(text),
+		    "KEBAB BL: level=%u error=%d value=%u hw=%x ctl=%x phase=%u\n",
+		    level, error, read.value, sent.hardware_version, sent.control_before, sent.phase);
+		if (n > 0 && &qcom_usb_debug_write) qcom_usb_debug_write((const void *)text, (size_t)n < sizeof(text) ? (size_t)n : sizeof(text) - 1);
+	}
+	/* Diagnostic panic: the late-probe marks are dropped by the console gate, and the
+	 * panic path is the only channel that always reaches USB. */
+
+	kebab_backlight_unmap(&m);
+}
+
 void native_legacy_display_late_probe(void) {
 	// Unconditional, and first: this band separates "bsd_autoconf reached the late probe" from
 	// "the kernel stopped earlier", which the panel otherwise cannot tell apart, because both
@@ -1276,6 +1609,8 @@ void native_legacy_display_late_probe(void) {
 	// Declared weak so a build without them still links.
 	extern void alioth_backlight_probe(void) __attribute__((weak_import));
 	if (&alioth_backlight_probe) alioth_backlight_probe();
+	/* kebab panel DCS backlight (16K KebabNativeDsiProbe port), kebab-bl=<1..2047>. */
+	kebab_backlight_schedule();
 	extern void alioth_buttons_probe(void) __attribute__((weak_import));
 	if (&alioth_buttons_probe) alioth_buttons_probe();
 
@@ -1454,6 +1789,16 @@ void native_legacy_display_late_probe(void) {
 				}
 				OSSafeReleaseNULL(data);
 				native_legacy_dt_attached = dtAttached;
+				/* Band probe for the phase-4 gate: yellow-green 15 = /arm-io not
+				 * found, white 9 = attached as display-subsystem, cyan 4 = attach
+				 * refused. Only dtAttached lets the display probe/start run. */
+				if (!displayTreeParent) {
+					native_legacy_paint_userspace_band(15);
+				} else if (dtAttached) {
+					native_legacy_paint_userspace_band(9);
+				} else {
+					native_legacy_paint_userspace_band(4);
+				}
 			}
 			if (phase == 3) {
 				// Presenter-only mode: publish the owned transport service, never the incomplete

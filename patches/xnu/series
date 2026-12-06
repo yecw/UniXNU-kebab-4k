@@ -171,7 +171,6 @@ pending/adapt-0367-after-0366.patch
 10063-kebab-marks331.patch
 10063-kebab-marks330.patch
 10063-kebab-fsraw.patch
-10063-kebab-entry335.patch
 10063-kebab-verdict336.patch
 10063-kebab-sb337.patch
 10063-kebab-v338.patch
@@ -213,3 +212,4 @@ pending/adapt-0367-after-0366.patch
 10063-kebab-usb-contig-dma.patch
 10063-kebab-usb-defer-reboot-init.patch
 10063-kebab-probeend.patch
+10063-kebab-surface-root-personality.patch

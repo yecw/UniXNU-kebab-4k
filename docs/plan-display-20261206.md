@@ -77,3 +77,17 @@
 - 不再改 `kebab_mark_kept` 白名单（与后续补丁上下文冲突）；探针用 243/258/262/270/297/299。
 - DSI 只读阶段不写 PHY/PLL/DSC 配置，不 reset 面板。
 - 每轮刷机前确认 boot_b 槽位与镜像 sha。
+
+## 六、2026-12-06 下午的新实证（已修正假设）
+
+1. **色带阶梯被 `offline-legacy-reached=1` 门控**：`native_legacy_paint_userspace_band()` 未带该参数时直接 return（`package/LegacyDisplayProbe.cpp:1012-1014`）。E 系列当初正是带它才看到色带。当前镜像已启用该参数。
+2. **色带仍不出现的原因**：绘制函数用 `vinfo.v_baseaddr`（`package/LegacyDisplayProbe.cpp:953-961`，XNU `video_console` 的全局）。当前配置下 `vinfo` 很可能未初始化（视频控制台没有用 GOP framebuffer 初始化），所以所有 band 都是空操作；屏幕顶部的红条来自入口探针，不是这套 band。
+   - 参考做法：16K `0034-early-framebuffer-console` 与 4K `10063-kebab-kprintf-fb.patch` 用 GOP 初始化 vc；需确认 `PE_initialize_console`/vc 初始化真的执行，`vinfo` 才有值。
+3. **late probe 在 phase=4 下提前返回**：它先要求 `com.apple.iokit.IOSurface` 加载成功 + `IOCoreSurfaceRoot` 服务存在（`LegacyDisplayProbe.cpp:1755-1770` 附近），然后才建 nub。
+   - `IOCoreSurfaceRoot` 的 personality 原本由 `10063-kebab-display-stack.patch` 的 `KernelConfigTables.cpp` 提供；display-stack 被移除后该服务不存在 → 提前 return → `startHardware()` 从未被调用（无橙/青 band 可解释）。
+   - 已新增最小补丁 `10063-kebab-surface-root-personality.patch`（只保留那条 personality，不带内置显示文件），已加入 series。
+4. **下一步（按顺序）**：
+   - P4a 让 `vinfo` 有效（视频控制台用 GOP 初始化），验证 band 3 黄带出现；
+   - P4b 验证 `startHardware()` 被调用并成功（橙 5 / 青 4）；
+   - P4c 若 start 成功，验证 backboardd 连接（band 8 紫）与首帧（band 9 白）；
+   - P4d 按 16K selector 表补 present 路径。
