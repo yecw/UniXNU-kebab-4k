@@ -88,3 +88,19 @@
 | 同 SoC/同 IPSW 可工作实现 | `refs/gts7xlwifi/drivers/GopFramebuffer/NativeLegacyDisplay.cpp`、`refs/gts7xlwifi/board.toml` |
 | 官方显示移植指南 | `UniXNU/docs/porting/display.md` |
 | 现有计划与实证 | `docs/plan-display-20261206.md` |
+
+## 6. 2026-12-06 夜间突破与当前卡点
+
+### 突破
+- **boot-args 按顺序截断**：`offline-legacy-phase=4` 原来在参数列表第 ~590 字节处，第一次 probe 读到的是默认值 1（`dp init=0x101`），实例被释放。把 `offline-legacy-phase=4`、`offline-legacy-reached=1` 挪到列表最前后，`dp init=0x401`（phase=4）→ 实例保留。
+- 显示链路全通（实测）：
+  `dp init=0x401` → `lp inst=1` → `lp iosurf=0`（IOSurface 加载成功）→ `lp surf` → `lp nub=0x3`（nub attach+start）→ `hw enter` → **`hw result=1`（startHardware 成功）**；
+- 面板出现的色带：黄 3、青 4、橙 5、红 6、**白 9**（帧写入 scanout），证明显示/扫描硬件通路工作。
+
+### 当前卡点
+- **没有紫带 8**，且延迟探针读数：`cli=0`、`swap a/r=0` —— 没有任何用户态客户端打开 display 服务，backboardd 没发现它。
+- 修复方向（阶段 B2）：服务枚举。参考 16K `0437`（`/arm-io` 的 display-subsystem 节点 + 原版枚举）、gts7xlwifi 同 IPSW 的 legacy 驱动注册方式；核对：
+  1. nub 的 registry 名称/位置与 `device_type` 属性；
+  2. 显示服务的类名/IOService 匹配（`IOMobileFramebufferLegacy`/`IOMobileFramebuffer`）；
+  3. `IOCoreSurfaceRoot`/`IOMobileGraphicsFamily` 是否在服务发布后才匹配。
+- 触发过一次复位（日志 2~3 次 boot 无 panic 文本），需要继续观察是否与客户端探测/看门狗相关。
