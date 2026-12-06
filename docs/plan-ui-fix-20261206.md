@@ -104,3 +104,14 @@
   2. 显示服务的类名/IOService 匹配（`IOMobileFramebufferLegacy`/`IOMobileFramebuffer`）；
   3. `IOCoreSurfaceRoot`/`IOMobileGraphicsFamily` 是否在服务发布后才匹配。
 - 触发过一次复位（日志 2~3 次 boot 无 panic 文本），需要继续观察是否与客户端探测/看门狗相关。
+
+## 7. 2026-12-06 深夜修正：registerService 已执行
+
+- 用户确认屏幕上有**灰色 7**（band 7 = `native_legacy_registration_observed`，即 `registerService` 被调用）和黑色带；我之前问颜色时漏了灰/黑，导致误判"服务没注册"。
+- 因此当前事实修正为：**显示服务已发布**（灰 7），但 `cli=0`、`swap=0` —— 没有用户态客户端枚举/打开它。
+- 问题收窄到"客户端如何发现这个服务"：
+  1. ADT `/arm-io` 下 `gop-display` 节点（device_type=display-subsystem）已存在且挂接成功（白 9 = dtAttached）；
+  2. 显示实例作为该 nub 的子服务 attach+start+registerService（灰 7 证明）；
+  3. 待验证：`IOMobileFramebuffer.framework` 枚举时是走 device-tree plane 还是 service plane、是否要求节点本身是特定类/带特定属性（参考 16K `0437`：其枚举只看 `/arm-io` 子节点的 device_type 计数；我们已满足计数，但客户端仍未连接）。
+  4. 下一步对比：gts7xlwifi（同 SoC/同 IPSW、可出 UI）的 ADT 节点形状、nub 名称/类、以及 display 实例的 registry 父链；必要时把显示实例直接挂在 `/arm-io` 节点下（而非 nub 下）验证枚举。
+- 日志已按用户要求只保留 ≥474 的 mark（`474 cli`、`475 swap a/r`），其余旧 bring-up mark 全部屏蔽（`10063-kebab-mark-threshold.patch`）。
