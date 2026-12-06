@@ -91,3 +91,18 @@
    - P4b 验证 `startHardware()` 被调用并成功（橙 5 / 青 4）；
    - P4c 若 start 成功，验证 backboardd 连接（band 8 紫）与首帧（band 9 白）；
    - P4d 按 16K selector 表补 present 路径。
+
+## 七、2026-12-06 傍晚的结论：面板停在静态帧
+
+- band painter 已改成 `vinfo` 为空时回退 `PE_current_console()`（与驱动同源），但屏幕上仍只有顶部红条。
+- 顶部红条来自 `10063-kebab-panic-vinfo` 的入口检查点（顶部 1/8），不是 band 阶梯。
+- 结论：**交接后面板显示的是静态帧（DarwinBoot 的最后一帧），内核写入 GOP 缓冲的像素不会被扫描出来**。这解释了为什么所有内核侧 band/白填充都"无变化"，而 DCS 背光/亮度却真实生效。
+- 参考的解法在 DPU/DSI 扫描路径：
+  - sheng `package/DisplayTimingProbe.cpp`（`dpu=2/3` 只读/重写 pipe 地址并 timing）；
+  - gts7xlwifi `dpu-scanout=2` 的 DPU 直出实现；
+  - 16K `NATIVE-DISPLAY-START-0544.md` 的 DPU/DSI 资源表（DISP_CC 0x0AF00000、MDP 0x0AE00000、DSI0 0x0AE94000、DSI1 0x0AE96000）。
+- 下一步（P2'）：把 sheng 的 `DisplayTimingProbe.cpp` 只读阶段（dpu=2：VIG/CTL/INTF/TE 与 scanout 地址）移植到 4K，用 297/299 白名单 mark 输出状态：
+  1. 确认 CTL/INTF 是否 enable、当前 fetch 地址是否就是 GOP 缓冲；
+  2. 若未 enable → 需要参考的 DPU 接管（gts7xlwifi `dpu-scanout` / 16K 0545 单管线扫描）；
+  3. 若 fetch 地址不同 → presenter 的 present 目标地址需按 NGP wire 改写。
+- 在这一步完成前，不要再用 band/白填充做判据（面板不刷新）。

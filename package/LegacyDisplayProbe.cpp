@@ -953,6 +953,19 @@ volatile uint32_t native_legacy_reached_mask;
 static void native_legacy_paint_band(unsigned index, uint32_t colour) {
 	uint64_t base = vinfo.v_baseaddr;
 	uint32_t rowbytes = vinfo.v_rowbytes, width = vinfo.v_width, height = vinfo.v_height;
+	if (!base || !rowbytes || vinfo.v_depth != 32) {
+		/* This kernel's console is the kebab early framebuffer, not the XNU
+		 * video console, so vinfo stays empty.  Take the firmware framebuffer
+		 * from PE_current_console() instead, the same source the display
+		 * driver validates in NativeLegacyDisplay::startHardware. */
+		PE_Video video = {};
+		if (PE_current_console(&video) == 0) {
+			base = video.v_baseAddr;
+			rowbytes = video.v_rowBytes;
+			width = video.v_width;
+			height = video.v_height;
+		}
+	}
 	native_legacy_reached_base = base;
 	native_legacy_reached_geometry = ((uint64_t)rowbytes << 32) | (width << 16) | (height & 0xFFFF);
 	native_legacy_reached_mask |= 1u << index;
