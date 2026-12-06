@@ -207,7 +207,6 @@ panic_screen = false   # the entry probe that carries the panic screen rewrites 
 # draws it on the panel (no console, no UART). Remove once the point is answered.
 # No entry probe: this is the baseline boot image.
 kernel_args = [
-  "-v",
   "armcpu-self-ipi=1",
   "armcpu-spi-ipi=1",
   "armcpu-diagnostics=1",
@@ -231,6 +230,13 @@ kernel_args = [
   "kebabusb_early=1",
   "kebabfb_noconsole=1",
   "kebab_pon_write=1",
+  "offline-mobile-graphics-load=1",
+  "offline-mobile-graphics-client=1",
+  "offline-legacy-register=1",
+  "offline-legacy-gop=1",
+  "offline-legacy-validate=1",
+  "offline-legacy-transfer=1",
+  "offline-legacy-cpu-present=1",
   "kebab_probe_verbose=1",
 ]
 
