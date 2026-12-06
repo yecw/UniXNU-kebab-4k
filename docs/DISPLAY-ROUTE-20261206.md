@@ -80,3 +80,11 @@ offline-legacy-cpu-present=1
 - 手工组装 16K 完整文件集（10 个文件，4076 行补丁）时会与仓库里已有的 `KebabUserClientContract.h` 等文件冲突，需要一次性替换整套（含 `KebabPixelFormat`、`KebabFramebufferGeometry`、背光三件套、`kern/kebab_capture.h`）。
 
 结论：正确的做法是以 16K 的 `KebabFramebuffer.cpp`(1911)/`KebabSurface.cpp`(1522) 为基线，重新生成一个**完整的** builtin-display 补丁（文件集 + 接线 + 三处 selector 修正 0315/0325 的内容合并进去），而不是沿用仓库里断开的 0173 族。
+
+## 为什么不能整体搬 16K 的 builtin 栈
+
+16K 的 `iokit/Kernel/arm/` 下共有 **117 个 Kebab\* 文件**；`KebabFramebuffer.cpp` / `KebabSurface.cpp` 还直接 include 了 30 多个头文件，其中 23 个属于 A650 GPU / GMU / DSI 子系统（`KebabNativeA650*`、`KebabNativeGmu*`、`KebabNativeDsiProbe`、`KebabA650RenderNative` 等）。也就是说 16K 的显示栈和它的 GPU/DSI 驱动是强耦合的，单独搬 Framebuffer/Surface 会在编译期拉出整个 GPU 子系统。
+
+可行的两条路：
+1. **legacy GOP（当前能启动）**：继续在 `UniXNU/drivers/GopFramebuffer/NativeLegacyDisplay.cpp` 的 probe 路径（bsd_init 上下文，安全）加探针，定位 `startHardware()` 为什么没起来（PE_Video 的 v_depth/v_baseAddr/v_rowBytes 校验、`mapDeviceMemoryWithIndex` 的长度/物理地址比对），再补 kebab 的 DCS 背光；
+2. **最小 builtin 栈**：在 4K 现有 961 行 `display-stack` 基础上补齐 provider/backlight，而不是搬 16K 的 1911 行版本。
